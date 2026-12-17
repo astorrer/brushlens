@@ -140,12 +140,13 @@ function home(s: State): Screen {
   return {
     title: brushName(slot),
     boxes: [
+      // Swipes go to this empty box, so no visible line scrolls. It is far
+      // taller than one line, so the glasses never show a scroll marker.
+      { x: 0, y: 0, w: SCREEN.width, h: SCREEN.height, text: ' ', capture: true },
       ...header(brushName(slot), time(now)),
       card(0), card(1),
       { x: M + 8, y: 198, w: SCREEN.width - 2 * M - 8, h: 32, text: todayLine(s), tone: 'dim' },
       { x: M + 8, y: 238, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim' },
-      // Swipes go to this empty box, so the visible lines never scroll.
-      { x: SCREEN.width - 40, y: 0, w: 28, h: 28, text: ' ', capture: true },
     ],
     cards,
     menu: navMenu('home', s),
