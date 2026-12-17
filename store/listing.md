@@ -24,7 +24,7 @@ Brushing happens twice a day with one hand busy and the other wet, so a phone is
 
 ## Reviewer notes
 
-No account, network or setup needed. The first screen asks which brush you use; tap one. Home shows two cards; tap to start the selected one, or swipe to pick the other. Hold on any screen for a menu (Home, Stats, My brush, Settings; in a session: pause, step, finish).
+No account, network or setup needed. The first screen asks which brush you use; tap one. Home offers two routines; tap to start the highlighted one, or swipe to pick the other. Hold on any screen for a menu (Home, Stats, My brush, Settings; in a session: pause, step, finish).
 
 - During a session: tap to pause or resume, swipe down to skip a step, swipe up to go back one, double-tap to pause, and double-tap again to finish.
 - A session of 10 seconds or more is logged. It counts toward the streak from 1:30.

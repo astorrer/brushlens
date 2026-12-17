@@ -61,7 +61,6 @@ export interface Screen {
   title: string // for the phone page
   boxes: Box[]
   rows?: Row[]
-  cards?: Row[] // big choices side by side; State.pick is the selected one
   menu?: Row[] // the glasses' hold-for-menu actions
   pictures: Picture[]
   back?: Route // missing on a root page, where a double tap exits
@@ -74,7 +73,6 @@ export interface State {
   session?: Session
   now: Date
   phase: number // animation frame, 0..7
-  pick: number // selected card
 }
 
 const go = (kind: 'home' | 'stats' | 'brush' | 'settings' | 'replace'): Action => ({ do: 'go', to: { kind } })
@@ -128,41 +126,29 @@ function brushLine(s: State): string {
 }
 
 const ROUTINE_HINT: Record<Routine, string> = { basic: 'Each quarter, all sides', deep: 'Every surface, then tongue' }
-const CARD = { y: 52, h: 138, w: 270 }
+const DAY_Y = 150
 
+// A list, so the glasses move the selection themselves: a swipe on a text box
+// makes the glasses redraw, and the pictograms flicker.
 function home(s: State): Screen {
-  const { settings, log, now } = s
+  const { settings, now } = s
   const brush = settings.brush!
-  const slot = suggest(log, settings, now)
+  const slot = suggest(s.log, settings, now)
   const other: Routine = settings.routine === 'basic' ? 'deep' : 'basic'
-  const cards: Row[] = [settings.routine, other].map(routine => ({
-    label: ROUTINE_NAMES[routine], act: { do: 'start', slot, routine },
-  }))
-  const pick = Math.min(s.pick, cards.length - 1)
   const marks = todayMarks(s)
-  const card = (i: number): Box => {
-    const routine = i === 0 ? settings.routine : other
-    return {
-      x: M + i * (CARD.w + M), y: CARD.y, w: CARD.w, h: CARD.h, frame: true, tone: i === pick ? 'bright' : 'dim',
-      text: `${ROUTINE_NAMES[routine]}\n${clock(totalSecs(stepsFor(routine, brush.type)))}\n${ROUTINE_HINT[routine]}\n${i === pick ? 'Tap to start' : ' '}`,
-    }
-  }
+  const screen = listScreen(brushName(slot), time(now), [settings.routine, other].map(routine => ({
+    label: `${ROUTINE_NAMES[routine]}, ${clock(totalSecs(stepsFor(routine, brush.type)))}`,
+    cell: ROUTINE_HINT[routine],
+    act: { do: 'start', slot, routine },
+  })), undefined, 'Hold for stats, your brush and settings')
   return {
-    title: brushName(slot),
+    ...screen,
     boxes: [
-      // Swipes go to this empty box, so no visible line scrolls. It is far
-      // taller than one line, so the glasses never show a scroll marker, and
-      // it stays clear of the pictograms, which flicker when a box over them
-      // takes a swipe.
-      { x: 0, y: CARD.y, w: SCREEN.width, h: CARD.h, text: ' ', capture: true },
-      ...header(brushName(slot), time(now)),
-      card(0), card(1),
-      { x: M + 8 + 3 * 84, y: 200, w: SCREEN.width - 2 * M - 8 - 3 * 84, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : ' ', tone: 'dim' },
-      { x: M + 8, y: 242, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim' },
+      ...screen.boxes,
+      { x: M + 8 + 3 * 84, y: DAY_Y, w: SCREEN.width - 2 * M - 8 - 3 * 84, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : ' ', tone: 'dim' },
     ],
-    cards,
     menu: navMenu('home', s),
-    pictures: [{ x: M + 8, y: 200, w: DAY.w, h: DAY.h, key: dayKey(marks), draw: ctx => drawDay(ctx, marks) }],
+    pictures: [{ x: M + 8, y: DAY_Y, w: DAY.w, h: DAY.h, key: dayKey(marks), draw: ctx => drawDay(ctx, marks) }],
   }
 }
 

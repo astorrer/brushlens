@@ -24,7 +24,7 @@ The map is a mirror view: your right side is on the right. Times follow the usua
 | Double-tap | back, then exit | pause, then finish |
 | Hold | menu: home, stats, my brush, settings | menu: pause, next or previous step, finish |
 
-Home shows two cards: your usual routine and the other one. Swipe to pick, tap to start.
+Home offers your usual routine first and the other one below it. Swipe to pick, tap to start.
 
 ## How the log works
 

@@ -15,7 +15,7 @@ const MIN_LOG_MS = 10_000 // less than this was a false start
 const RESUME_WITHIN_MS = 10 * 60_000
 
 const HOME: Route = { kind: 'home' }
-const state: State = { settings: defaults(), log: [], route: HOME, now: new Date(), phase: 0, pick: 0 }
+const state: State = { settings: defaults(), log: [], route: HOME, now: new Date(), phase: 0 }
 let bridge: EvenAppBridge | undefined
 let glasses: Glasses | undefined
 let store: Store
@@ -40,7 +40,6 @@ async function keep(write: Promise<boolean>): Promise<boolean> {
 // ---------- actions ----------
 
 function go(route: Route) {
-  if (route.kind === 'home' && state.route.kind !== 'home') state.pick = 0
   state.route = route
   paint()
 }
@@ -158,15 +157,6 @@ function input(kind: Input): void {
     else if (kind === 'next') setSession(skipStep(advance(x, now)))
     else setSession(previousStep(advance(x, now)))
     return
-  }
-  const cards = current().cards
-  if (cards) {
-    if (kind === 'tap') return act(cards[Math.min(state.pick, cards.length - 1)].act)
-    if (kind === 'next' || kind === 'previous') {
-      const pick = Math.max(0, Math.min(cards.length - 1, state.pick + (kind === 'next' ? 1 : -1)))
-      if (pick !== state.pick) { state.pick = pick; paint() }
-      return
-    }
   }
   if (kind === 'double') {
     const back = current().back
