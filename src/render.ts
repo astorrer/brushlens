@@ -48,15 +48,16 @@ const structureOf = (s: Screen) => JSON.stringify([
   s.boxes.map(b => [b.x, b.y, b.w, b.h, b.frame && b.tone]), s.rows?.map(r => r.label), s.menu?.map(r => r.label),
   s.pictures.map(p => [p.x, p.y, p.w, p.h]),
 ])
-const FRAME_DIM = 1
-const borderOf = (b: Box) => (b.rule ? 4 : b.frame ? (b.tone === 'dim' ? FRAME_DIM : 4) : 0)
+// Borders can only change with a rebuild, which blanks every picture on the
+// page, so a frame looks the same whatever its text's tone.
+const borderOf = (b: Box) => (b.rule || b.frame ? 4 : 0)
 
 function page(s: Screen) {
   // Once one container sets zOrderIndex all must, with unique values.
   const textObject = s.boxes.map((b, i) => new TextContainerProperty({
     xPosition: b.x, yPosition: b.y, width: b.w, height: b.h,
-    borderWidth: b.rule ? 1 : b.frame ? (b.tone === 'bright' ? 2 : 1) : 0, borderColor: borderOf(b), borderRadius: b.frame && b.tone ? 6 : 0,
-    paddingLength: b.frame && b.tone ? 10 : 0,
+    borderWidth: b.rule || b.frame ? 1 : 0, borderColor: borderOf(b), borderRadius: b.frame && b.tone ? 6 : 0,
+    paddingLength: b.frame && b.tone ? 8 : 0,
     containerID: textId(i), containerName: `text${i}`, content: b.text || ' ', textColor: color(b),
     isEventCapture: b.capture ? 1 : 0, zOrderIndex: 20 + i,
   }))
@@ -168,10 +169,10 @@ export function drawMirror(canvas: HTMLCanvasElement, s: Screen) {
     ctx.fillStyle = INK[b.tone ?? 'bright']
     if (b.rule) ctx.fillRect(b.x, b.y, b.w, 1)
     if (b.rule) continue
-    const pad = b.frame && b.tone ? 10 : 0
+    const pad = b.frame && b.tone ? 8 : 0
     if (b.frame) {
-      ctx.strokeStyle = INK[b.tone ?? 'dim']
-      ctx.lineWidth = b.tone === 'bright' ? 2 : 1
+      ctx.strokeStyle = INK.dim
+      ctx.lineWidth = 1
       ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1)
     }
     b.text.split('\n').forEach((line, i) => ctx.fillText(line, b.x + pad, b.y + pad + 14 + i * 27))

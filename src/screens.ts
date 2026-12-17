@@ -128,7 +128,7 @@ function brushLine(s: State): string {
 }
 
 const ROUTINE_HINT: Record<Routine, string> = { basic: 'Each quarter, all sides', deep: 'Every surface, then tongue' }
-const CARD = { y: 54, h: 128, w: 270 }
+const CARD = { y: 52, h: 138, w: 270 }
 
 function home(s: State): Screen {
   const { settings, log, now } = s
@@ -144,7 +144,7 @@ function home(s: State): Screen {
     const routine = i === 0 ? settings.routine : other
     return {
       x: M + i * (CARD.w + M), y: CARD.y, w: CARD.w, h: CARD.h, frame: true, tone: i === pick ? 'bright' : 'dim',
-      text: `${ROUTINE_NAMES[routine]}\n${clock(totalSecs(stepsFor(routine, brush.type)))}\n${ROUTINE_HINT[routine]}`,
+      text: `${ROUTINE_NAMES[routine]}\n${clock(totalSecs(stepsFor(routine, brush.type)))}\n${ROUTINE_HINT[routine]}\n${i === pick ? 'Tap to start' : ' '}`,
     }
   }
   return {
@@ -155,12 +155,12 @@ function home(s: State): Screen {
       { x: 0, y: 0, w: SCREEN.width, h: SCREEN.height, text: ' ', capture: true },
       ...header(brushName(slot), time(now)),
       card(0), card(1),
-      { x: M + 8 + 3 * 84, y: 198, w: SCREEN.width - 2 * M - 8 - 3 * 84, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : ' ', tone: 'dim' },
-      { x: M + 8, y: 238, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim' },
+      { x: M + 8 + 3 * 84, y: 200, w: SCREEN.width - 2 * M - 8 - 3 * 84, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : ' ', tone: 'dim' },
+      { x: M + 8, y: 242, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim' },
     ],
     cards,
     menu: navMenu('home', s),
-    pictures: [{ x: M + 8, y: 198, w: DAY.w, h: DAY.h, key: dayKey(marks), draw: ctx => drawDay(ctx, marks) }],
+    pictures: [{ x: M + 8, y: 200, w: DAY.w, h: DAY.h, key: dayKey(marks), draw: ctx => drawDay(ctx, marks) }],
   }
 }
 
