@@ -50,6 +50,7 @@ export type Action =
   | { do: 'start'; slot: SlotOrExtra; routine: Routine }
   | { do: 'cycle'; what: 'type' | 'remind' | 'routine' | Slot }
   | { do: 'replace' }
+  | { do: 'session'; what: 'toggle' | 'next' | 'previous' | 'finish' }
 
 export type Tone = 'bright' | 'dim'
 export interface Box { x: number; y: number; w: number; h: number; text: string; tone?: Tone; capture?: boolean; rule?: boolean; frame?: boolean }
@@ -125,7 +126,6 @@ function home(s: State): Screen {
   const brush = settings.brush!
   const slot = suggest(log, settings, now)
   const other: Routine = settings.routine === 'basic' ? 'deep' : 'basic'
-  const stats = computeStats(log, settings, now)
   const cards: Row[] = [settings.routine, other].map(routine => ({
     label: ROUTINE_NAMES[routine], act: { do: 'start', slot, routine },
   }))
@@ -143,14 +143,12 @@ function home(s: State): Screen {
       ...header(brushName(slot), time(now)),
       card(0), card(1),
       { x: M + 8, y: 198, w: SCREEN.width - 2 * M - 8, h: 32, text: todayLine(s), tone: 'dim' },
-      { x: M + 8, y: 238, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim', capture: true },
+      { x: M + 8, y: 238, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim' },
+      // Swipes go to this empty box, so the visible lines never scroll.
+      { x: SCREEN.width - 40, y: 0, w: 28, h: 28, text: ' ', capture: true },
     ],
     cards,
-    menu: [
-      { label: stats.streak ? `Stats (${stats.streak}-day streak)` : 'Stats', act: go('stats') },
-      { label: brushUse(brush, log, now).due ? 'My brush (replace it)' : 'My brush', act: go('brush') },
-      { label: 'Settings', act: go('settings') },
-    ],
+    menu: navMenu('home', s),
     pictures: [],
   }
 }
@@ -291,7 +289,35 @@ function settings(s: State): Screen {
   ], HOME, 'Tap to change')
 }
 
+// The hold menu: the other places to go. Labels should rarely change, since a
+// new label means rebuilding the page.
+function navMenu(here: Route['kind'], s: State): Row[] {
+  const { settings, log, now } = s
+  const streak = computeStats(log, settings, now).streak
+  const items: [Route['kind'], Row][] = [
+    ['home', { label: 'Home', act: { do: 'go', to: HOME } }],
+    ['stats', { label: streak ? `Stats (${streak}-day streak)` : 'Stats', act: go('stats') }],
+    ['brush', { label: brushUse(settings.brush!, log, now).due ? 'My brush (replace it)' : 'My brush', act: go('brush') }],
+    ['settings', { label: 'Settings', act: go('settings') }],
+  ]
+  return items.filter(([k]) => k !== here && !(here === 'replace' && k === 'brush')).map(([, r]) => r)
+}
+
+const SESSION_MENU: Row[] = [
+  { label: 'Pause or resume', act: { do: 'session', what: 'toggle' } },
+  { label: 'Next step', act: { do: 'session', what: 'next' } },
+  { label: 'Previous step', act: { do: 'session', what: 'previous' } },
+  { label: 'Finish and save', act: { do: 'session', what: 'finish' } },
+]
+
 export function screenFor(s: State): Screen {
+  const screen = screenOf(s)
+  if (!s.settings.brush || screen.menu) return screen
+  const here = s.route.kind === 'session' && !s.session ? 'home' : s.route.kind
+  return { ...screen, menu: here === 'session' ? SESSION_MENU : navMenu(here, s) }
+}
+
+function screenOf(s: State): Screen {
   const r = s.route
   if (!s.settings.brush) return setup()
   switch (r.kind) {

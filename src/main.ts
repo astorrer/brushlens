@@ -69,7 +69,7 @@ function cycleSlot(k: Slot) {
   else slot.on = false
 }
 
-function act(a: Action) {
+function act(a: Action): void {
   const { settings } = state
   switch (a.do) {
     case 'go': return go(a.to)
@@ -84,6 +84,13 @@ function act(a: Action) {
     case 'replace':
       state.route = { kind: 'brush' }
       return replaceBrush()
+    case 'session':
+      if (a.what === 'toggle') return input('tap')
+      if (a.what === 'finish') {
+        if (state.session?.running) input('double') // pauses first
+        return input('double')
+      }
+      return input(a.what)
     case 'cycle':
       if (a.what === 'routine') settings.routine = settings.routine === 'basic' ? 'deep' : 'basic'
       else if (a.what === 'type') settings.brush!.type = nextOf(BRUSH_TYPES, settings.brush!.type)
@@ -142,7 +149,7 @@ function tick() {
 
 export type Input = 'tap' | 'double' | 'next' | 'previous'
 
-function input(kind: Input) {
+function input(kind: Input): void {
   const now = Date.now()
   const x = state.session
   if (x && inSession()) {
