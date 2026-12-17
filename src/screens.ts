@@ -107,8 +107,9 @@ function setup(): Screen {
 function todayLine(s: State): string {
   const cell = dayCell(s.log, brushDay(s.now, s.settings), enabledSlots(s.settings))
   const goal = enabledSlots(s.settings)
-  if (goal.every(k => cell.done.includes(k))) return 'All done for today. Nice work.'
-  return goal.map(k => `${SLOT_NAMES[k]}: ${cell.done.includes(k) ? 'done' : 'to do'}`).join('     ')
+  // The glasses' font has no tick or cross; √ and × are the closest it has.
+  const marks = goal.map(k => `${SLOT_NAMES[k]} ${cell.done.includes(k) ? '√' : '×'}`).join('     ')
+  return goal.every(k => cell.done.includes(k)) ? `${marks}     Nice work.` : marks
 }
 
 function brushLine(s: State): string {
