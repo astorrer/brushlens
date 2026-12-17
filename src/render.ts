@@ -50,7 +50,7 @@ function page(s: Screen) {
   // Once one container sets zOrderIndex all must, with unique values.
   const textObject = s.boxes.map((b, i) => new TextContainerProperty({
     xPosition: b.x, yPosition: b.y, width: b.w, height: b.h,
-    borderWidth: b.rule ? 1 : 0, borderColor: b.rule ? 4 : 0, paddingLength: 0,
+    borderWidth: b.rule || b.frame ? 1 : 0, borderColor: b.rule || b.frame ? 4 : 0, paddingLength: 0,
     containerID: textId(i), containerName: `text${i}`, content: b.text || ' ', textColor: color(b),
     isEventCapture: b.capture ? 1 : 0, zOrderIndex: 20 + i,
   }))
@@ -157,6 +157,7 @@ export function drawMirror(canvas: HTMLCanvasElement, s: Screen) {
   for (const b of s.boxes) {
     ctx.fillStyle = INK[b.tone ?? 'bright']
     if (b.rule) ctx.fillRect(b.x, b.y, b.w, 1)
+    else if (b.frame) { ctx.strokeStyle = INK.dim; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1) }
     else b.text.split('\n').forEach((line, i) => ctx.fillText(line, b.x, b.y + 14 + i * 27))
   }
   ctx.fillStyle = INK.bright

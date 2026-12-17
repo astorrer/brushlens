@@ -18,7 +18,7 @@ function check(s: Screen, name: string) {
   for (const b of s.boxes) {
     const lines = b.text.split('\n')
     for (const l of lines) assert.ok(getTextWidth(l) < b.w, `${name}: "${l}" is ${getTextWidth(l)}px in ${b.w}`)
-    if (!b.rule) assert.ok(lines.length * 27 <= b.h, `${name}: ${lines.length} lines in ${b.h}px: ${b.text}`)
+    if (!b.rule && !b.frame) assert.ok(lines.length * 27 <= b.h, `${name}: ${lines.length} lines in ${b.h}px: ${b.text}`)
   }
   s.rows?.forEach(r => {
     const room = r.cell === undefined ? 520 : 270

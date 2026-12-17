@@ -13,7 +13,7 @@ import {
   SLOTS, SLOT_NAMES, brushDay, brushNoun, brushUse, clock, computeStats, counts, dayCell, duration, enabledSlots, plural, suggest, timeOfDay,
   type Entry, type Settings, type Slot, type SlotOrExtra,
 } from './model.ts'
-import { ARCH, BAR, WEEK, archKey, barKey, drawArch, drawBar, drawWeek, sessionView, weekKey, type MouthView } from './mouth.ts'
+import { ARCH, WEEK, drawArch, drawWeek, quadrantKey, sessionView, weekKey, type MouthView } from './mouth.ts'
 
 export const SCREEN = { width: 576, height: 288 }
 export const ROW_H = 40
@@ -21,6 +21,24 @@ export const LIST_Y = 44
 const M = 12
 const CELL_X = 300
 const SIDE_X = 280
+
+// The progress bar is text, which costs far less to send than an image: an
+// outlined box, filled with "|" marks (4 px each in the glasses' font), with a
+// space (5 px) between steps.
+const BAR_W = 276
+const MARK = 4
+const GAP = 7
+export function progressMarks(s: Session): string {
+  const steps = sessionSteps(s)
+  const total = steps.reduce((n, x) => n + x.secs, 0)
+  const room = BAR_W - 20 - (steps.length - 1) * GAP
+  const marks = steps.map(x => Math.max(1, Math.floor((x.secs / total) * room / MARK)))
+  return steps.map((x, i) => {
+    if (i > s.step) return ''
+    const done = Math.min(1, (s.did[i] ?? 0) / (x.secs * 1000))
+    return '|'.repeat(Math.round(done * marks[i])) + (i < s.step ? ' ' : '')
+  }).join('').trimEnd() || ' '
+}
 
 export type Route =
   | { kind: 'setup' } | { kind: 'home' } | { kind: 'session' } | { kind: 'done'; entry: Entry; saved: boolean }
@@ -34,7 +52,7 @@ export type Action =
   | { do: 'replace' }
 
 export type Tone = 'bright' | 'dim'
-export interface Box { x: number; y: number; w: number; h: number; text: string; tone?: Tone; capture?: boolean; rule?: boolean }
+export interface Box { x: number; y: number; w: number; h: number; text: string; tone?: Tone; capture?: boolean; rule?: boolean; frame?: boolean }
 export interface Row { label: string; cell?: string; act: Action }
 export interface Picture { x: number; y: number; w: number; h: number; key: string; draw: (ctx: CanvasRenderingContext2D) => void }
 export interface Screen {
@@ -114,11 +132,21 @@ function home(s: State): Screen {
   ], undefined, todayLine(s))
 }
 
+// One image per quadrant (the user's right is on the right), so a frame only
+// resends the quarter being brushed.
 function mouth(view: MouthView): Picture[] {
-  return [true, false].map(upper => ({
-    x: 12, y: upper ? 4 : 152, w: ARCH.w, h: ARCH.h, key: archKey(view, upper),
-    draw: ctx => drawArch(ctx, view, upper),
-  }))
+  const half = ARCH.w / 2
+  return [0, 1, 2, 3].map(area => {
+    const upper = area < 2
+    const left = area === 1 || area === 2
+    return {
+      x: 12 + (left ? 0 : half), y: upper ? 4 : 152, w: half, h: ARCH.h, key: quadrantKey(view, area),
+      draw: (ctx: CanvasRenderingContext2D) => {
+        ctx.translate(left ? 0 : -half, 0)
+        drawArch(ctx, view, upper)
+      },
+    }
+  })
 }
 
 function session(s: State): Screen {
@@ -131,7 +159,8 @@ function session(s: State): Screen {
   const name = (i: typeof step) => AREA_NAMES[i.area]
   const side = (y: number, h: number, text: string, tone?: Tone, capture = false): Box => ({ x: SIDE_X, y, w: SCREEN.width - SIDE_X - 4, h, text, tone, capture })
   const surface = step.area === TONGUE ? 'Last step' : SURFACE_NAMES[step.surface]
-  let status = `${clock(Math.ceil(remainingMs(x) / 1000))} to go`
+  // In 5-second steps: each change is one more send to the glasses.
+  let status = `${clock(Math.ceil(remainingMs(x) / 5000) * 5)} to go`
   if (!x.running) status = 'Tap to resume\nDouble-tap to finish'
   else if (lead) status = 'Tap to start now'
   else if (left <= 5 && upcoming) {
@@ -142,13 +171,14 @@ function session(s: State): Screen {
     boxes: [
       side(10, 32, name(step)),
       side(38, 32, surface, 'dim'),
-      side(78, 32, !x.running ? 'Paused' : lead ? `Starts in ${Math.ceil(x.leadMs / 1000)}` : clock(left), 'bright', true),
-      side(124, 86, tipFor(step, x.brush), 'dim'),
-      side(216, 60, status),
+      side(62, 32, !x.running ? 'Paused' : lead ? `Starts in ${Math.ceil(x.leadMs / 1000)}` : clock(left), 'bright', true),
+      { x: SIDE_X, y: 94, w: BAR_W, h: 32, text: ' ', frame: true },
+      { x: SIDE_X + 6, y: 96, w: BAR_W - 8, h: 28, text: progressMarks(x) },
+      side(136, 82, tipFor(step, x.brush), 'dim'),
+      side(222, 54, status),
     ],
     pictures: [
       ...mouth(sessionView(x, x.running && !lead ? s.phase : 0)),
-      { x: SIDE_X + 4, y: 104, w: BAR.w, h: BAR.h, key: barKey(x), draw: ctx => drawBar(ctx, x) },
     ],
   }
 }

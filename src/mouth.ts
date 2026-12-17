@@ -60,12 +60,18 @@ export function sessionView(s: Session, phase: number): MouthView {
 const order = (area: number, tooth: number) => (area === UL || area === LR ? TEETH - 1 - tooth : tooth)
 const currentIndex = (at: number) => Math.min(TEETH - 1, Math.floor(at * TEETH))
 
-// What an arch looks like, as a string: the image is resent only if it changes.
-export function archKey(v: MouthView, upper: boolean): string {
-  const areas = upper ? [0, 1] : [2, 3, 4]
-  const a = v.active && areas.includes(v.active.area) ? v.active : undefined
-  const steps = (area: number) => v.cover[area].map(c => Math.floor(c * (area === TONGUE ? 10 : TEETH) + 1e-6)).join('')
-  return `${upper}|${areas.map(steps).join(',')}|${a ? `${a.area}${a.surface}${a.area === TONGUE ? Math.floor(a.at * 10) : currentIndex(a.at)}:${a.phase}` : ''}|${v.brush}${v.tongue}`
+// What one quadrant's image looks like, as a string: it's resent only when
+// this changes. The front teeth sit at the midline, so the brush on one side's
+// front teeth can reach into the other side's image.
+export function quadrantKey(v: MouthView, area: number): string {
+  const upper = area < 2
+  const sibling = area ^ 1
+  const a = v.active
+  const near = a && (a.area === area || (a.area === sibling && order(sibling, currentIndex(a.at)) >= TEETH - 2) || (!upper && a.area === TONGUE))
+  const filled = (x: number) => v.cover[x].map(c => Math.floor(c * TEETH + 1e-6)).join('')
+  const tongue = upper ? '' : `t${Math.floor(v.cover[TONGUE][0] * 10 + 1e-6)}${v.tongue}`
+  const act = near ? `${a.area}${a.surface}${a.area === TONGUE ? Math.floor(a.at * 10) : currentIndex(a.at)}:${a.phase}` : ''
+  return `${area}|${filled(area)}|${filled(sibling).slice(0, 1)}|${tongue}|${act}|${v.brush}`
 }
 
 // ---------- a little 3D ----------
@@ -417,35 +423,6 @@ function drawTongue(ctx: CanvasRenderingContext2D, v: MouthView) {
     const span = (TONGUE_D[1] - TONGUE_D[0]) / TONGUE_STRIPS
     const d = TONGUE_D[1] - (now + 0.5) * span
     brushMark(ctx, [0, 12, d], [1, 0, 0], false, v.brush, a.phase)
-  }
-}
-
-// ---------- session progress ----------
-
-export const BAR = { w: 280, h: 20 }
-const barFill = (s: Session, i: number, secs: number, w: number) => Math.round(Math.min(1, (s.did[i] ?? 0) / (secs * 1000)) * w)
-
-function segments(s: Session) {
-  const steps = sessionSteps(s)
-  const total = steps.reduce((n, x) => n + x.secs, 0)
-  const gap = 3
-  const room = BAR.w - gap * (steps.length - 1)
-  let x = 0
-  return steps.map((st, i) => {
-    const w = Math.floor((st.secs / total) * room)
-    const seg = { x, w, fill: barFill(s, i, st.secs, w), on: i === s.step }
-    x += w + gap
-    return seg
-  })
-}
-export const barKey = (s: Session) => segments(s).map(g => g.fill).join(',') + '@' + s.step
-
-export function drawBar(ctx: CanvasRenderingContext2D, s: Session) {
-  for (const g of segments(s)) {
-    ctx.fillStyle = grey(g.on ? 110 : 70)
-    ctx.fillRect(g.x, 6, g.w, 8)
-    ctx.fillStyle = grey(g.on ? HOT : DONE)
-    ctx.fillRect(g.x, 6, g.fill, 8)
   }
 }
 
