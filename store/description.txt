@@ -9,7 +9,7 @@ Open it at the sink and the right session is already first: morning or evening, 
 - Extra sessions are logged too
 - Brush wear: how long you've used your brush or brush head, with a reminder in the app when it's time to replace it
 
-Swipe to move or skip, tap to choose or pause, double-tap to go back. You never need to touch your phone with wet hands.
+Swipe to move or skip, tap to choose or pause, double-tap to go back, hold for stats and settings. You never need to touch your phone with wet hands.
 
 PRIVATE AND OFFLINE
 No account, no internet connection and no permissions. Your log stays on your phone. You can copy a backup or delete it at any time.

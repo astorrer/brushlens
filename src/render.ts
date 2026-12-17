@@ -2,6 +2,7 @@
 
 import {
   CreateStartUpPageContainer, ImageContainerProperty, ImageRawDataUpdate, ListContainerProperty, ListItemContainerProperty,
+  MenuContainerProperty, MenuItemProperty,
   RebuildPageContainer, TextContainerProperty, TextContainerUpgrade, type EvenAppBridge,
 } from '@evenrealities/even_hub_sdk'
 import { LIST_Y, ROW_H, SCREEN, type Box, type Picture, type Screen } from './screens.ts'
@@ -42,15 +43,20 @@ const imageId = (i: number) => 20 + i
 const color = (b: Box) => (b.tone === 'dim' ? 0 : 4)
 
 // Two screens with the same structure differ only in text and pixels.
+// A frame's brightness can only change with a rebuild, so it is structure.
 const structureOf = (s: Screen) => JSON.stringify([
-  s.boxes.map(b => [b.x, b.y, b.w, b.h]), s.rows?.map(r => r.label), s.pictures.map(p => [p.x, p.y, p.w, p.h]),
+  s.boxes.map(b => [b.x, b.y, b.w, b.h, b.frame && b.tone]), s.rows?.map(r => r.label), s.menu?.map(r => r.label),
+  s.pictures.map(p => [p.x, p.y, p.w, p.h]),
 ])
+const FRAME_DIM = 1
+const borderOf = (b: Box) => (b.rule ? 4 : b.frame ? (b.tone === 'dim' ? FRAME_DIM : 4) : 0)
 
 function page(s: Screen) {
   // Once one container sets zOrderIndex all must, with unique values.
   const textObject = s.boxes.map((b, i) => new TextContainerProperty({
     xPosition: b.x, yPosition: b.y, width: b.w, height: b.h,
-    borderWidth: b.rule || b.frame ? 1 : 0, borderColor: b.rule || b.frame ? 4 : 0, paddingLength: 0,
+    borderWidth: b.rule ? 1 : b.frame ? (b.tone === 'bright' ? 2 : 1) : 0, borderColor: borderOf(b), borderRadius: b.frame && b.tone ? 6 : 0,
+    paddingLength: b.frame && b.tone ? 10 : 0,
     containerID: textId(i), containerName: `text${i}`, content: b.text || ' ', textColor: color(b),
     isEventCapture: b.capture ? 1 : 0, zOrderIndex: 20 + i,
   }))
@@ -67,7 +73,11 @@ function page(s: Screen) {
     xPosition: p.x, yPosition: p.y, width: p.w, height: p.h,
     containerID: imageId(i), containerName: `image${i}`, zOrderIndex: 1 + i,
   }))
-  return { containerTotalNum: textObject.length + listObject.length + imageObject.length, textObject, listObject, imageObject }
+  // Omitting the menu on a rebuild clears the previous page's menu.
+  const menuObject = s.menu ? new MenuContainerProperty({
+    menuItems: s.menu.map((r, i) => new MenuItemProperty({ itemName: r.label, itemID: i + 1 })),
+  }) : undefined
+  return { containerTotalNum: textObject.length + listObject.length + imageObject.length, textObject, listObject, imageObject, menuObject }
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -157,8 +167,14 @@ export function drawMirror(canvas: HTMLCanvasElement, s: Screen) {
   for (const b of s.boxes) {
     ctx.fillStyle = INK[b.tone ?? 'bright']
     if (b.rule) ctx.fillRect(b.x, b.y, b.w, 1)
-    else if (b.frame) { ctx.strokeStyle = INK.dim; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1) }
-    else b.text.split('\n').forEach((line, i) => ctx.fillText(line, b.x, b.y + 14 + i * 27))
+    if (b.rule) continue
+    const pad = b.frame && b.tone ? 10 : 0
+    if (b.frame) {
+      ctx.strokeStyle = INK[b.tone ?? 'dim']
+      ctx.lineWidth = b.tone === 'bright' ? 2 : 1
+      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1)
+    }
+    b.text.split('\n').forEach((line, i) => ctx.fillText(line, b.x + pad, b.y + pad + 14 + i * 27))
   }
   ctx.fillStyle = INK.bright
   s.rows?.forEach((r, i) => ctx.fillText(r.label, 22, LIST_Y + i * ROW_H + ROW_H / 2))

@@ -59,6 +59,8 @@ export interface Screen {
   title: string // for the phone page
   boxes: Box[]
   rows?: Row[]
+  cards?: Row[] // big choices side by side; State.pick is the selected one
+  menu?: Row[] // the glasses' hold-for-menu actions
   pictures: Picture[]
   back?: Route // missing on a root page, where a double tap exits
 }
@@ -70,6 +72,7 @@ export interface State {
   session?: Session
   now: Date
   phase: number // animation frame, 0..7
+  pick: number // selected card
 }
 
 const go = (kind: 'home' | 'stats' | 'brush' | 'settings' | 'replace'): Action => ({ do: 'go', to: { kind } })
@@ -92,7 +95,6 @@ function listScreen(title: string, right: string, rows: Row[], back?: Route, foo
 }
 
 const time = (now: Date) => now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-const routineLabel = (r: Routine, b: BrushType) => `${ROUTINE_NAMES[r]}, ${clock(totalSecs(stepsFor(r, b)))}`
 const brushName = (slot: SlotOrExtra) => `${SLOT_NAMES[slot]} brush`
 
 function setup(): Screen {
@@ -115,21 +117,42 @@ function brushLine(s: State): string {
   return b.remindDays ? `Day ${use.days + 1} of ${b.remindDays}` : `In use ${plural(use.days, 'day')}`
 }
 
+const ROUTINE_HINT: Record<Routine, string> = { basic: 'Each quarter, all sides', deep: 'Every surface, then tongue' }
+const CARD = { y: 54, h: 128, w: 270 }
+
 function home(s: State): Screen {
   const { settings, log, now } = s
   const brush = settings.brush!
   const slot = suggest(log, settings, now)
   const other: Routine = settings.routine === 'basic' ? 'deep' : 'basic'
   const stats = computeStats(log, settings, now)
-  const h = now.getHours()
-  const hello = h >= 4 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening'
-  return listScreen(hello, time(now), [
-    { label: brushName(slot), cell: routineLabel(settings.routine, brush.type), act: { do: 'start', slot, routine: settings.routine } },
-    { label: brushName(slot), cell: routineLabel(other, brush.type), act: { do: 'start', slot, routine: other } },
-    { label: 'Stats', cell: stats.streak ? `${stats.streak}-day streak` : plural(stats.total, 'session'), act: go('stats') },
-    { label: 'My brush', cell: brushLine(s), act: go('brush') },
-    { label: 'Settings', act: go('settings') },
-  ], undefined, todayLine(s))
+  const cards: Row[] = [settings.routine, other].map(routine => ({
+    label: ROUTINE_NAMES[routine], act: { do: 'start', slot, routine },
+  }))
+  const pick = Math.min(s.pick, cards.length - 1)
+  const card = (i: number): Box => {
+    const routine = i === 0 ? settings.routine : other
+    return {
+      x: M + i * (CARD.w + M), y: CARD.y, w: CARD.w, h: CARD.h, frame: true, tone: i === pick ? 'bright' : 'dim',
+      text: `${ROUTINE_NAMES[routine]}\n${clock(totalSecs(stepsFor(routine, brush.type)))}\n${ROUTINE_HINT[routine]}`,
+    }
+  }
+  return {
+    title: brushName(slot),
+    boxes: [
+      ...header(brushName(slot), time(now)),
+      card(0), card(1),
+      { x: M + 8, y: 198, w: SCREEN.width - 2 * M - 8, h: 32, text: todayLine(s), tone: 'dim' },
+      { x: M + 8, y: 238, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim', capture: true },
+    ],
+    cards,
+    menu: [
+      { label: stats.streak ? `Stats (${stats.streak}-day streak)` : 'Stats', act: go('stats') },
+      { label: brushUse(brush, log, now).due ? 'My brush (replace it)' : 'My brush', act: go('brush') },
+      { label: 'Settings', act: go('settings') },
+    ],
+    pictures: [],
+  }
 }
 
 // One image per quadrant (the user's right is on the right), so a frame only

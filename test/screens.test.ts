@@ -17,9 +17,13 @@ function check(s: Screen, name: string) {
   for (const p of s.pictures) assert.ok(p.w >= 20 && p.w <= 288 && p.h >= 20 && p.h <= 144, name)
   for (const b of s.boxes) {
     const lines = b.text.split('\n')
-    for (const l of lines) assert.ok(getTextWidth(l) < b.w, `${name}: "${l}" is ${getTextWidth(l)}px in ${b.w}`)
+    const pad = b.frame && b.tone ? 20 : 0
+    if (pad) assert.ok(lines.length * 27 + pad <= b.h, `${name}: ${lines.length} lines in card ${b.h}px`)
+    for (const l of lines) assert.ok(getTextWidth(l) < b.w - pad, `${name}: "${l}" is ${getTextWidth(l)}px in ${b.w}`)
     if (!b.rule && !b.frame) assert.ok(lines.length * 27 <= b.h, `${name}: ${lines.length} lines in ${b.h}px: ${b.text}`)
   }
+  assert.ok((s.menu?.length ?? 0) <= 10, `${name}: menu too long`)
+  s.menu?.forEach(r => assert.ok(new TextEncoder().encode(r.label).length <= 32, `${name}: menu "${r.label}" over 32 bytes`))
   s.rows?.forEach(r => {
     const room = r.cell === undefined ? 520 : 270
     assert.ok(getTextWidth(r.label) < room, `${name}: row "${r.label}"`)
@@ -27,7 +31,7 @@ function check(s: Screen, name: string) {
 }
 
 const now = new Date('2026-12-23T23:59:00')
-const base = (): State => ({ settings: defaults(), log: [], route: { kind: 'home' }, now, phase: 1 })
+const base = (): State => ({ settings: defaults(), log: [], route: { kind: 'home' }, now, phase: 1, pick: 0 })
 const long: Entry[] = Array.from({ length: 2200 }, (_, i) => ({
   id: new Date(2023, 11, 25 + Math.floor(i / 2), i % 2 ? 21 : 7).getTime(), day: '', slot: i % 2 ? 'evening' as const : 'morning' as const,
   goal: ['morning' as const, 'evening' as const], routine: 'deep' as const, brush: 'sonic' as const, brushId: 1, secs: 180, areas: [40, 40, 20, 40, 20], full: true,

@@ -15,7 +15,7 @@ const MIN_LOG_MS = 10_000 // less than this was a false start
 const RESUME_WITHIN_MS = 10 * 60_000
 
 const HOME: Route = { kind: 'home' }
-const state: State = { settings: defaults(), log: [], route: HOME, now: new Date(), phase: 0 }
+const state: State = { settings: defaults(), log: [], route: HOME, now: new Date(), phase: 0, pick: 0 }
 let bridge: EvenAppBridge | undefined
 let glasses: Glasses | undefined
 let store: Store
@@ -40,6 +40,7 @@ async function keep(write: Promise<boolean>): Promise<boolean> {
 // ---------- actions ----------
 
 function go(route: Route) {
+  if (route.kind === 'home' && state.route.kind !== 'home') state.pick = 0
   state.route = route
   paint()
 }
@@ -151,6 +152,15 @@ function input(kind: Input) {
     else setSession(previousStep(advance(x, now)))
     return
   }
+  const cards = current().cards
+  if (cards) {
+    if (kind === 'tap') return act(cards[Math.min(state.pick, cards.length - 1)].act)
+    if (kind === 'next' || kind === 'previous') {
+      const pick = Math.max(0, Math.min(cards.length - 1, state.pick + (kind === 'next' ? 1 : -1)))
+      if (pick !== state.pick) { state.pick = pick; paint() }
+      return
+    }
+  }
   if (kind === 'double') {
     const back = current().back
     if (back) go(back)
@@ -177,11 +187,17 @@ function listen(b: EvenAppBridge) {
       return
     }
     if (!glasses!.inSync()) return // meant for the screen before this one
+    const picked = event.menuItemClickEvent?.itemID
+    if (picked) {
+      const item = current().menu?.[picked - 1]
+      if (item) act(item.act)
+      return
+    }
     if (has(OsEventTypeList.DOUBLE_CLICK_EVENT)) input('double')
     else if (list === OsEventTypeList.CLICK_EVENT) select(event.listEvent?.currentSelectItemIndex ?? 0)
     else if (has(OsEventTypeList.CLICK_EVENT)) input('tap')
-    else if (has(OsEventTypeList.SCROLL_BOTTOM_EVENT)) { if (inSession()) input('next') }
-    else if (has(OsEventTypeList.SCROLL_TOP_EVENT)) { if (inSession()) input('previous') }
+    else if (has(OsEventTypeList.SCROLL_BOTTOM_EVENT)) input('next')
+    else if (has(OsEventTypeList.SCROLL_TOP_EVENT)) input('previous')
   })
 }
 

@@ -72,9 +72,10 @@ export class Phone {
 
     const mirror = $<HTMLCanvasElement>('mirror')
     mirror.addEventListener('click', e => {
-      const rows = app.current().rows
-      if (!rows) return app.input('tap')
+      const { rows, cards } = app.current()
       const box = mirror.getBoundingClientRect()
+      if (cards) return app.act(cards[Math.min(cards.length - 1, Math.floor(((e.clientX - box.left) / box.width) * cards.length))].act)
+      if (!rows) return app.input('tap')
       const row = Math.floor((((e.clientY - box.top) / box.height) * SCREEN.height - LIST_Y) / ROW_H)
       if (row >= 0 && row < rows.length) app.select(row)
     })
