@@ -151,8 +151,10 @@ function home(s: State): Screen {
     title: brushName(slot),
     boxes: [
       // Swipes go to this empty box, so no visible line scrolls. It is far
-      // taller than one line, so the glasses never show a scroll marker.
-      { x: 0, y: 0, w: SCREEN.width, h: SCREEN.height, text: ' ', capture: true },
+      // taller than one line, so the glasses never show a scroll marker, and
+      // it stays clear of the pictograms, which flicker when a box over them
+      // takes a swipe.
+      { x: 0, y: CARD.y, w: SCREEN.width, h: CARD.h, text: ' ', capture: true },
       ...header(brushName(slot), time(now)),
       card(0), card(1),
       { x: M + 8 + 3 * 84, y: 200, w: SCREEN.width - 2 * M - 8 - 3 * 84, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : ' ', tone: 'dim' },

@@ -1,6 +1,6 @@
 {
   "name": "brushlens",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Guided toothbrushing and brushing log for Even Realities G2 glasses. Works offline.",
   "license": "MIT",
   "private": true,
