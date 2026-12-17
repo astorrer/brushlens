@@ -13,6 +13,7 @@ import {
   SLOTS, SLOT_NAMES, brushDay, brushNoun, brushUse, clock, computeStats, counts, dayCell, duration, enabledSlots, plural, suggest, timeOfDay,
   type Entry, type Settings, type Slot, type SlotOrExtra,
 } from './model.ts'
+import { DAY, dayKey, drawDay, type DayMark } from './icons.ts'
 import { ARCH, WEEK, drawArch, drawWeek, quadrantKey, sessionView, weekKey, type MouthView } from './mouth.ts'
 
 export const SCREEN = { width: 576, height: 288 }
@@ -79,10 +80,19 @@ export interface State {
 const go = (kind: 'home' | 'stats' | 'brush' | 'settings' | 'replace'): Action => ({ do: 'go', to: { kind } })
 const HOME: Route = { kind: 'home' }
 
+// Widths of printable ASCII in the glasses' font, measured with
+// @evenrealities/pretext (too big to ship just for this).
+const ASCII_W = [5,4,6,15,13,14,16,4,7,7,8,10,5,10,5,8,12,8,12,12,13,12,12,13,12,12,4,5,10,10,10,12,17,14,12,12,12,11,11,12,12,6,9,12,10,16,12,12,12,12,12,12,12,12,14,16,14,14,13,7,8,7,10,9,4,12,11,11,11,11,10,11,11,4,7,10,4,16,11,11,11,11,8,11,8,12,12,16,12,12,10,9,4,9,16]
+export const textWidth = (t: string) => [...t].reduce((n, c) => n + (ASCII_W[c.charCodeAt(0) - 32] ?? 16), 0)
+// Text is always left-aligned on the glasses, so pad with spaces (5 px each).
+// Moving the box instead would rebuild the page whenever the width changed.
+const alignRight = (t: string, w: number) => ' '.repeat(Math.max(0, Math.floor((w - 2 - textWidth(t)) / ASCII_W[0]))) + t
+
 function header(left: string, right: string): Box[] {
+  const rw = SCREEN.width - 384 - M
   return [
     { x: M, y: 6, w: 360, h: 32, text: left },
-    { x: 384, y: 6, w: SCREEN.width - 384 - M, h: 32, text: right, tone: 'dim' },
+    { x: 384, y: 6, w: rw, h: 32, text: alignRight(right, rw), tone: 'dim' },
     { x: M, y: 38, w: SCREEN.width - 2 * M, h: 2, text: ' ', rule: true },
   ]
 }
@@ -104,12 +114,10 @@ function setup(): Screen {
     undefined, 'Swipe to move, tap to choose. Change it any time.')
 }
 
-function todayLine(s: State): string {
-  const cell = dayCell(s.log, brushDay(s.now, s.settings), enabledSlots(s.settings))
+function todayMarks(s: State): DayMark[] {
   const goal = enabledSlots(s.settings)
-  // The glasses' font has no tick or cross; √ and × are the closest it has.
-  const marks = goal.map(k => `${SLOT_NAMES[k]} ${cell.done.includes(k) ? '√' : '×'}`).join('     ')
-  return goal.every(k => cell.done.includes(k)) ? `${marks}     Nice work.` : marks
+  const cell = dayCell(s.log, brushDay(s.now, s.settings), goal)
+  return goal.map(slot => ({ slot, done: cell.done.includes(slot) }))
 }
 
 function brushLine(s: State): string {
@@ -131,6 +139,7 @@ function home(s: State): Screen {
     label: ROUTINE_NAMES[routine], act: { do: 'start', slot, routine },
   }))
   const pick = Math.min(s.pick, cards.length - 1)
+  const marks = todayMarks(s)
   const card = (i: number): Box => {
     const routine = i === 0 ? settings.routine : other
     return {
@@ -146,12 +155,12 @@ function home(s: State): Screen {
       { x: 0, y: 0, w: SCREEN.width, h: SCREEN.height, text: ' ', capture: true },
       ...header(brushName(slot), time(now)),
       card(0), card(1),
-      { x: M + 8, y: 198, w: SCREEN.width - 2 * M - 8, h: 32, text: todayLine(s), tone: 'dim' },
+      { x: M + 8 + 3 * 84, y: 198, w: SCREEN.width - 2 * M - 8 - 3 * 84, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : ' ', tone: 'dim' },
       { x: M + 8, y: 238, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim' },
     ],
     cards,
     menu: navMenu('home', s),
-    pictures: [],
+    pictures: [{ x: M + 8, y: 198, w: DAY.w, h: DAY.h, key: dayKey(marks), draw: ctx => drawDay(ctx, marks) }],
   }
 }
 
