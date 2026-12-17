@@ -1,0 +1,28 @@
+{
+  "name": "brushlens",
+  "version": "0.1.0",
+  "description": "Guided toothbrushing and brushing log for Even Realities G2 glasses. Works offline.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test 'test/**/*.test.ts'",
+    "simulate": "evenhub-simulator http://localhost:5173",
+    "check-urls": "node scripts/check-urls.mjs app.json dist",
+    "pack": "npm test && npm run build && npm run check-urls && evenhub pack app.json dist -o brushlens.ehpk"
+  },
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "^0.0.16"
+  },
+  "devDependencies": {
+    "@evenrealities/evenhub-cli": "^0.2.0",
+    "@evenrealities/evenhub-simulator": "^0.9.5",
+    "@evenrealities/pretext": "^0.1.4",
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

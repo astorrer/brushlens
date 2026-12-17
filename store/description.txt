@@ -1,0 +1,17 @@
+A guided toothbrushing session on your glasses, and a log of how you're doing.
+
+Open it at the sink and the right session is already first: morning or evening, based on the times you set. Tap, and a map of your mouth shows where to brush. Follow the moving brush from tooth to tooth while the timer counts down each area.
+
+- Basic: 2 minutes, 30 seconds for each quarter of your mouth
+- In-depth: outer sides, inner sides, chewing tops and tongue, step by step
+- Made for your brush: manual, electric with a round head, or sonic. Each has its own technique, and the electric in-depth routine follows the 30-second pacer many electric brushes have
+- Stats: streak, last 7 days, average time, and the area that gets the least time
+- Extra sessions are logged too
+- Brush wear: how long you've used your brush or brush head, with a reminder in the app when it's time to replace it
+
+Swipe to move or skip, tap to choose or pause, double-tap to go back. You never need to touch your phone with wet hands.
+
+PRIVATE AND OFFLINE
+No account, no internet connection and no permissions. Your log stays on your phone. You can copy a backup or delete it at any time.
+
+Brush Lens is a timer and a log. It doesn't check how well you brushed and doesn't give medical advice. For that, ask your dentist.

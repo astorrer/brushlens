@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Brush Lens</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #161816; --card: #212421; --line: #363b36; --text: #ecefec;
+        --muted: #a3aba3; --green: #4ade80; --amber: #fbbf24; --red: #f87171;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, Roboto, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+      main { max-width: 600px; margin: 0 auto; padding: 20px 16px 40px; }
+      [hidden] { display: none !important; }
+      header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+      h1 { font-size: 20px; margin: 0; }
+      h2 { font-size: 17px; margin: 0 0 12px; }
+      p { margin: 0 0 12px; }
+      .muted, #status { color: var(--muted); font-size: 14px; }
+      #status { text-align: right; }
+      #status.error { color: var(--red); }
+      #mirror { display: block; width: 100%; border-radius: 12px; background: #000; cursor: pointer; }
+      .bar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 14px; color: var(--muted); }
+      #controls { display: flex; gap: 8px; margin: 4px 0 12px; }
+      button { font: inherit; font-size: 15px; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); cursor: pointer; }
+      #controls button { flex: 1; padding: 8px 4px; }
+      #controls #pause { background: var(--green); border-color: var(--green); color: #0c1a10; font-weight: 600; }
+      .link { border: 0; color: var(--green); padding: 8px 4px; }
+      .danger { color: var(--red); }
+      section { background: var(--card); border-radius: 14px; padding: 16px; margin-top: 14px; }
+      .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+      .tile b { display: block; font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+      .tile span { font-size: 13px; color: var(--muted); }
+      #week { display: grid; grid-template-columns: auto repeat(7, 1fr); gap: 8px 4px; align-items: center; justify-items: center; }
+      #week .slot { justify-self: start; padding-right: 10px; font-size: 14px; color: var(--muted); }
+      .day { font-size: 13px; color: var(--muted); }
+      .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); }
+      .dot.on { background: var(--green); border-color: var(--green); }
+      .dot.none { visibility: hidden; }
+      #least { font-size: 14px; color: var(--muted); margin: 14px 0 0; }
+      #least:empty, #brush-due:empty, #data-note:empty { display: none; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 4px 0; }
+      li:first-child { border-top: 0; }
+      li b { display: block; font-weight: 600; font-size: 15px; }
+      li span { font-size: 13px; color: var(--muted); }
+      .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+      select, input, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; min-height: 44px; }
+      select, input { width: 56%; }
+      textarea { width: 100%; height: 84px; font-size: 16px; margin-bottom: 10px; }
+      .due { color: var(--amber); }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+      footer { text-align: center; font-size: 13px; color: var(--muted); margin-top: 20px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><h1>Brush Lens</h1><span id="status" role="status">Starting...</span></header>
+      <p id="welcome" hidden>Pick the kind of toothbrush you use, here or on your glasses. Each kind gets its own technique and order.</p>
+      <canvas id="mirror" width="576" height="288" role="img" aria-label="What your glasses show. Tap a row to open it."></canvas>
+      <div class="bar"><span id="title"></span><button id="back" class="link" type="button" hidden>Back</button></div>
+      <div id="controls" hidden>
+        <button id="previous" type="button">Previous</button>
+        <button id="pause" type="button">Pause</button>
+        <button id="next" type="button">Skip</button>
+        <button id="finish" type="button">Finish</button>
+      </div>
+
+      <div id="details" hidden>
+        <section>
+          <h2>Your brushing</h2>
+          <div id="tiles" class="tiles"></div>
+          <div id="week"></div>
+          <p id="least"></p>
+        </section>
+
+        <section>
+          <h2>Recent sessions</h2>
+          <p id="no-recent" class="muted">Nothing logged yet. Finish a session and it shows up here.</p>
+          <ul id="recent"></ul>
+        </section>
+
+        <section>
+          <h2>Your brush</h2>
+          <p id="brush-use" class="muted"></p>
+          <p id="brush-due" class="muted"></p>
+          <label class="field"><span>Type</span><select id="brush-type"></select></label>
+          <label class="field"><span>In use since</span><input id="brush-since" type="date" /></label>
+          <label class="field"><span>Remind me</span><select id="brush-remind"></select></label>
+          <button id="brush-replace" type="button">I replaced it today</button>
+        </section>
+
+        <section>
+          <h2>Routine and times</h2>
+          <label class="field"><span>Usual routine</span><select id="routine"></select></label>
+          <div id="slots"></div>
+          <p class="muted">The app suggests whichever time of day has started. Brushing after midnight counts for the evening before, until morning starts. Any more than that is logged as extra.</p>
+        </section>
+
+        <section>
+          <h2>Your data</h2>
+          <p class="muted">Everything stays on this phone. To move it to another one, copy a backup and paste it there.</p>
+          <textarea id="backup" aria-label="Backup text" placeholder="Paste a backup here to restore it" spellcheck="false" autocapitalize="none"></textarea>
+          <p id="data-note" role="status"></p>
+          <div class="actions">
+            <button id="copy" type="button">Copy backup</button>
+            <button id="restore" type="button">Restore</button>
+            <button id="erase" class="danger" type="button">Delete log</button>
+          </div>
+        </section>
+      </div>
+      <footer id="version"></footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

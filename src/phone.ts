@@ -1,0 +1,233 @@
+// The page in the Even app on the phone: a mirror of the glasses, the stats,
+// and the settings.
+
+import {
+  REMIND_DAYS, SLOTS, SLOT_NAMES, START_HOURS, brushUse, clock, computeStats, dateKey, duration, parseDay, plural, timeOfDay,
+  type Entry, type Settings, type Slot,
+} from './model.ts'
+import { AREA_NAMES, BRUSH_NAMES, BRUSH_TYPES, ROUTINE_NAMES, type BrushType, type Routine } from './routines.ts'
+import { drawMirror } from './render.ts'
+import { LIST_Y, ROW_H, SCREEN, type Action, type Route, type Screen, type State } from './screens.ts'
+import { exportBackup, importBackup } from './store.ts'
+import type { Input } from './main.ts'
+
+interface App {
+  state: State
+  connected: boolean
+  current(): Screen
+  input(kind: Input): void
+  select(index: number): void
+  act(a: Action): void
+  go(r: Route): void
+  problem(): string
+  saveSettings(): void
+  replaceBrush(): void
+  noun(): string
+  setLog(log: Entry[], settings?: Settings): Promise<boolean>
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+
+function el(tag: string, cls = '', text = ''): HTMLElement {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text) e.textContent = text
+  return e
+}
+
+function fill(select: HTMLSelectElement, options: [string, string][]) {
+  select.replaceChildren(...options.map(([value, text]) => new Option(text, value)))
+}
+
+// Asks once more before doing something that can't be undone.
+function confirmTap(button: HTMLButtonElement, run: () => void, again = 'Tap again to confirm') {
+  const label = button.textContent!
+  let timer: ReturnType<typeof setTimeout> | undefined
+  button.addEventListener('click', () => {
+    if (timer) {
+      clearTimeout(timer)
+      timer = undefined
+      button.textContent = label
+      run()
+    } else {
+      button.textContent = again
+      timer = setTimeout(() => { timer = undefined; button.textContent = label }, 3000)
+    }
+  })
+}
+
+export class Phone {
+  private app: App
+  private statsFor = ''
+
+  constructor(app: App) {
+    this.app = app
+    this.bind()
+  }
+
+  private bind() {
+    const { app } = this
+    const { state } = app
+    $('version').textContent = `Brush Lens ${__APP_VERSION__}`
+
+    const mirror = $<HTMLCanvasElement>('mirror')
+    mirror.addEventListener('click', e => {
+      const rows = app.current().rows
+      if (!rows) return app.input('tap')
+      const box = mirror.getBoundingClientRect()
+      const row = Math.floor((((e.clientY - box.top) / box.height) * SCREEN.height - LIST_Y) / ROW_H)
+      if (row >= 0 && row < rows.length) app.select(row)
+    })
+    $('back').addEventListener('click', () => app.input('double'))
+    $('pause').addEventListener('click', () => app.input('tap'))
+    $('previous').addEventListener('click', () => app.input('previous'))
+    $('next').addEventListener('click', () => app.input('next'))
+    $('finish').addEventListener('click', () => {
+      if (state.session?.running) app.input('double') // pause first
+      app.input('double')
+    })
+
+    // Brush
+    const type = $<HTMLSelectElement>('brush-type')
+    fill(type, BRUSH_TYPES.map(t => [t, BRUSH_NAMES[t]]))
+    type.addEventListener('change', () => { state.settings.brush!.type = type.value as BrushType; app.saveSettings() })
+    const since = $<HTMLInputElement>('brush-since')
+    since.addEventListener('change', () => {
+      if (since.value && since.value <= dateKey(new Date())) state.settings.brush!.since = since.value
+      app.saveSettings()
+    })
+    const remind = $<HTMLSelectElement>('brush-remind')
+    fill(remind, REMIND_DAYS.map(d => [String(d), d ? `After ${d} days` : 'Off']))
+    remind.addEventListener('change', () => { state.settings.brush!.remindDays = Number(remind.value); app.saveSettings() })
+    confirmTap($<HTMLButtonElement>('brush-replace'), () => app.replaceBrush())
+
+    // Schedule
+    const routine = $<HTMLSelectElement>('routine')
+    fill(routine, (['basic', 'deep'] as Routine[]).map(r => [r, ROUTINE_NAMES[r]]))
+    routine.addEventListener('change', () => { state.settings.routine = routine.value as Routine; app.saveSettings() })
+    for (const k of SLOTS) {
+      const row = el('label', 'field')
+      const select = el('select') as HTMLSelectElement
+      select.id = `slot-${k}`
+      const [from, to] = START_HOURS[k]
+      const hours = Array.from({ length: to - from + 1 }, (_, i) => (from + i) * 60)
+      fill(select, [['off', 'Off'], ...hours.map((m): [string, string] => [String(m), `From ${timeOfDay(m)}`])])
+      select.addEventListener('change', () => this.setSlot(k, select.value))
+      row.append(el('span', '', SLOT_NAMES[k]), select)
+      $('slots').append(row)
+    }
+
+    // Data
+    const say = (text: string) => { $('data-note').textContent = text }
+    const box = $<HTMLTextAreaElement>('backup')
+    $('copy').addEventListener('click', async () => {
+      box.value = exportBackup(state.settings, state.log)
+      let ok = false
+      try { await navigator.clipboard.writeText(box.value); ok = true } catch {
+        box.select()
+        try { ok = document.execCommand('copy') } catch { /* stays selected */ }
+      }
+      say(ok ? 'Backup copied. Paste it somewhere safe, such as a note.' : 'Copy the selected text and keep it somewhere safe.')
+    })
+    confirmTap($<HTMLButtonElement>('restore'), async () => {
+      try {
+        const { settings, log } = importBackup(box.value.trim())
+        say(await app.setLog(log, settings) ? `Restored ${plural(log.length, 'session')}.` : "Couldn't save the restored log.")
+      } catch (e) { say((e as Error).message) }
+    }, 'Tap again to replace your log')
+    confirmTap($<HTMLButtonElement>('erase'), async () => {
+      box.value = ''
+      say(await app.setLog([]) ? 'Your brushing log is deleted.' : "Couldn't delete the log. Try again.")
+    }, 'Tap again to delete')
+  }
+
+  private setSlot(k: Slot, value: string) {
+    const { slots } = this.app.state.settings
+    if (value === 'off') {
+      if (SLOTS.some(o => o !== k && slots[o].on)) slots[k].on = false
+    } else slots[k] = { on: true, start: Number(value) }
+    this.app.saveSettings()
+  }
+
+  // Called on every frame; the stats are rebuilt only when they change.
+  update() {
+    const { app } = this
+    const { state } = app
+    const sc = app.current()
+    drawMirror($<HTMLCanvasElement>('mirror'), sc)
+    $('title').textContent = sc.title
+    const x = state.route.kind === 'session' ? state.session : undefined
+    $('controls').hidden = !x
+    $('back').hidden = !sc.back
+    if (x) $('pause').textContent = !x.running ? 'Resume' : x.leadMs > 0 ? 'Start now' : 'Pause'
+
+    const problem = app.problem()
+    $('status').textContent = problem || (app.connected ? 'On your glasses' : 'Preview, no glasses connected')
+    $('status').classList.toggle('error', !!problem)
+
+    const ready = !!state.settings.brush
+    $('details').hidden = !ready
+    $('welcome').hidden = ready
+    const key = JSON.stringify([state.settings, state.log.length, state.log.at(-1)?.id, dateKey(state.now), state.now.getHours()])
+    if (ready && key !== this.statsFor) {
+      this.statsFor = key
+      this.updateDetails()
+    }
+  }
+
+  private updateDetails() {
+    const { settings, log, now } = this.app.state
+    const brush = settings.brush!
+    const t = computeStats(log, settings, now)
+    const tiles: [string, string][] = [
+      [String(t.streak), 'day streak'],
+      [t.weekGoal ? `${t.weekDone}/${t.weekGoal}` : '-', 'last 7 days'],
+      [t.avgSecs ? clock(t.avgSecs) : '-', 'average'],
+      [String(t.total), t.total === 1 ? 'session' : 'sessions'],
+    ]
+    $('tiles').replaceChildren(...tiles.map(([value, label]) => {
+      const d = el('div', 'tile')
+      d.append(el('b', '', value), el('span', '', label))
+      return d
+    }))
+    const rows = SLOTS.filter(k => t.week.some(c => c.goal.includes(k) || c.done.includes(k)))
+    const week = $('week')
+    week.replaceChildren(el('span'), ...t.week.map(c => el('span', 'day', parseDay(c.day).toLocaleDateString([], { weekday: 'narrow' }))))
+    for (const k of rows) {
+      week.append(el('span', 'slot', SLOT_NAMES[k]))
+      for (const c of t.week) {
+        const on = c.done.includes(k)
+        const dot = el('span', `dot${on ? ' on' : c.goal.includes(k) ? '' : ' none'}`)
+        dot.title = `${c.day}: ${on ? 'done' : 'not done'}`
+        week.append(dot)
+      }
+    }
+    $('least').textContent = t.least === undefined ? '' : `${AREA_NAMES[t.least]} got the least time over the last 30 days.`
+
+    const recent = log.slice(-8).reverse()
+    $('recent').replaceChildren(...recent.map(e => {
+      const li = el('li')
+      const when = new Date(e.id).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      const text = el('div')
+      text.append(el('b', '', `${SLOT_NAMES[e.slot]}, ${clock(e.secs)}`), el('span', '', `${when}, ${ROUTINE_NAMES[e.routine].toLowerCase()}`))
+      const del = el('button', 'link', 'Delete') as HTMLButtonElement
+      del.type = 'button'
+      confirmTap(del, () => void this.app.setLog(log.filter(o => o.id !== e.id)), 'Sure?')
+      li.append(text, del)
+      return li
+    }))
+    $('no-recent').hidden = recent.length > 0
+
+    const use = brushUse(brush, log, now)
+    const noun = this.app.noun()
+    $('brush-use').textContent = `Used for ${plural(use.uses, 'session')} (${duration(use.secs)}) over ${plural(use.days, 'day')}.`
+    $('brush-due').textContent = use.due ? `Time for a new ${noun}.` : brush.remindDays ? `${plural(use.left, 'day')} until you're reminded to replace it.` : ''
+    $('brush-due').classList.toggle('due', use.due)
+    $<HTMLSelectElement>('brush-type').value = brush.type
+    $<HTMLInputElement>('brush-since').value = brush.since
+    $<HTMLInputElement>('brush-since').max = dateKey(now)
+    $<HTMLSelectElement>('brush-remind').value = String(brush.remindDays)
+    $<HTMLSelectElement>('routine').value = settings.routine
+    for (const k of SLOTS) $<HTMLSelectElement>(`slot-${k}`).value = settings.slots[k].on ? String(settings.slots[k].start) : 'off'
+  }
+}
