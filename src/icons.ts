@@ -103,7 +103,7 @@ export function drawDay(ctx: CanvasRenderingContext2D, marks: DayMark[]) {
 }
 
 // The user's toothbrush, lying at a slight angle, bristles up.
-export const BRUSH_PIC = { w: 256, h: 132 }
+export const BRUSH_PIC = { w: 256, h: 144 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
@@ -113,10 +113,9 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 export function drawBrush(ctx: CanvasRenderingContext2D, type: BrushType) {
+  const place = new DOMMatrix().translate(BRUSH_PIC.w / 2 - 12, BRUSH_PIC.h / 2 + 22).rotate(-34).scale(0.64)
   ctx.save()
-  ctx.translate(BRUSH_PIC.w / 2 - 6, BRUSH_PIC.h / 2 + 20)
-  ctx.rotate(-0.32)
-  ctx.scale(0.7, 0.7)
+  ctx.transform(place.a, place.b, place.c, place.d, place.e, place.f)
   ctx.lineWidth = 2.5
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
@@ -153,30 +152,36 @@ export function drawBrush(ctx: CanvasRenderingContext2D, type: BrushType) {
       for (let i = 0; i < 5; i++) roundRect(ctx, 69 + i * 8, -23, 5, 16, 2)
     }
   }
-  bubbles(ctx)
   ctx.restore()
+  const tip = place.transformPoint(new DOMPoint(90, -26)) // above the bristles
+  bubbles(ctx, tip.x, tip.y)
 }
 
 // Foam rising off the bristles. Each bubble has a highlight, so it reads as a
 // sphere; nearer (bigger) ones are brighter.
+// Offsets from the top of the bristles, in pixels; they rise straight up
+// whatever the brush's angle.
 const BUBBLES: [number, number, number][] = [
-  [84, -42, 9], [106, -52, 6], [64, -50, 5], [124, -36, 5],
-  [94, -72, 4], [122, -66, 7], [70, -72, 3], [110, -88, 3.5], [140, -52, 2.5],
+  [-2, -8, 6], [13, -15, 4.5], [-14, -14, 3.5], [24, -4, 3.5],
+  [3, -27, 3], [21, -30, 5], [-9, -32, 2], [10, -40, 2.5], [33, -20, 2],
 ]
 
-function bubbles(ctx: CanvasRenderingContext2D) {
-  for (const [x, y, r] of BUBBLES) {
-    const near = r / 9
-    ctx.lineWidth = 1.2 + near
+function bubbles(ctx: CanvasRenderingContext2D, x0: number, y0: number) {
+  ctx.lineCap = 'round'
+  for (const [dx, dy, r] of BUBBLES) {
+    const x = x0 + dx
+    const y = y0 + dy
+    const near = r / 6
+    ctx.lineWidth = 1 + near
     ctx.strokeStyle = `rgb(${Array(3).fill(Math.round(130 + 125 * near)).join(',')})`
     ctx.fillStyle = '#000'
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
     ctx.stroke()
-    if (r >= 4) {
+    if (r >= 3) {
       ctx.strokeStyle = BRIGHT
-      ctx.lineWidth = 1.5
+      ctx.lineWidth = 1.2
       ctx.beginPath() // the shine, up and to the left
       ctx.arc(x, y, r * 0.55, Math.PI * 1.1, Math.PI * 1.45)
       ctx.stroke()
