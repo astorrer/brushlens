@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addDays, brushDay, brushUse, computeStats, defaults, newBrush, slotAt, suggest, toEntry, type Entry, type Settings } from '../src/model.ts'
+import { addDays, addedEntry, brushDay, brushUse, computeStats, defaults, newBrush, slotAt, slotDone, suggest, toEntry, type Entry, type Settings } from '../src/model.ts'
 import { BRUSH_TYPES, stepsFor, totalSecs } from '../src/routines.ts'
 import { LEAD_IN_MS, advance, areaMs, brushedMs, isDone, pause, previousStep, resume, skipStep, startSession } from '../src/session.ts'
 import { Store, cleanSettings, exportBackup, importBackup } from '../src/store.ts'
@@ -158,4 +158,24 @@ test('an entry keeps the plan of its day', () => {
   s = advance(s, s.at + LEAD_IN_MS + 150_000)
   const e = toEntry(s, defaults())
   assert.deepEqual([e.day, e.secs, e.full, e.areas], ['2026-12-18', 140, true, [30, 30, 30, 30, 20]])
+})
+
+test('a session added by hand counts for its day, once', () => {
+  const s = defaults()
+  s.brush = { ...newBrush('sonic', at('2026-12-01T08:00:00')), id: 7 }
+  const now = at('2026-12-17T08:00:00')
+  const log = [entry('2026-12-16', 'morning')]
+  const e = addedEntry(s, log, '2026-12-16', 'evening', 'deep', now)
+  assert.equal(e.day, '2026-12-16')
+  assert.equal(brushDay(new Date(e.id), s), '2026-12-16') // its time falls in that day
+  assert.equal(e.secs, totalSecs(stepsFor('deep', 'sonic')))
+  assert.equal(e.brushId, 7)
+  assert.ok(e.added && e.full)
+  assert.ok(slotDone([...log, e], '2026-12-16', 'evening'))
+  assert.equal(computeStats([...log, e], s, now).streak, 1)
+  // Never in the future, and never on top of another entry's id.
+  const today = addedEntry(s, log, '2026-12-17', 'evening', 'basic', now)
+  assert.ok(today.id <= now.getTime())
+  const twin = addedEntry(s, [e], '2026-12-16', 'evening', 'deep', now)
+  assert.notEqual(twin.id, e.id)
 })

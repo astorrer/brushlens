@@ -262,7 +262,7 @@ function stats(s: State): Screen {
       { x: M, y: 52, w: 116, h: 226, text: lines.map(l => l[0]).join('\n'), tone: 'dim', capture: true },
       { x: 132, y: 52, w: 160, h: 226, text: lines.map(l => l[1]).join('\n') },
       { x: 326, y: 52, w: 230, h: 32, text: 'Last 7 days', tone: 'dim' },
-      { x: 326, y: 210, w: 238, h: 60, text: 'Double-tap to go back', tone: 'dim' },
+      { x: 326, y: 228, w: 238, h: 40, text: 'Double-tap to go back', tone: 'dim' },
     ],
     pictures: [{ x: 322, y: 90, w: WEEK.w, h: WEEK.h, key: weekKey(t.week), draw: ctx => drawWeek(ctx, t.week) }],
     back: HOME,

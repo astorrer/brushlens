@@ -27,6 +27,8 @@
       button { font: inherit; font-size: 15px; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); cursor: pointer; }
       #controls button { flex: 1; padding: 8px 4px; }
       #controls #pause { background: var(--green); border-color: var(--green); color: #0c1a10; font-weight: 600; }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      #add summary { cursor: pointer; color: var(--green); padding: 10px 0; }
       .link { border: 0; color: var(--green); padding: 8px 4px; }
       .danger { color: var(--red); }
       section { background: var(--card); border-radius: 14px; padding: 16px; margin-top: 14px; }
@@ -81,6 +83,15 @@
           <h2>Recent sessions</h2>
           <p id="no-recent" class="muted">Nothing logged yet. Finish a session and it shows up here.</p>
           <ul id="recent"></ul>
+          <p class="row"><span id="recent-count" class="muted"></span><button id="more" class="link" type="button">Show more</button></p>
+          <details id="add">
+            <summary>Add a session you didn't log</summary>
+            <label class="field"><span>Day</span><select id="add-day"></select></label>
+            <label class="field"><span>Time of day</span><select id="add-slot"></select></label>
+            <label class="field"><span>Routine</span><select id="add-routine"></select></label>
+            <p id="add-note" class="muted"></p>
+            <button id="add-go" type="button">Add it</button>
+          </details>
         </section>
 
         <section>

@@ -34,6 +34,8 @@ Home offers your usual routine first and the other one below it. Swipe to pick, 
 - A brushing day runs from morning start to morning start, so 00:30 counts as last night.
 - Sessions under 1:30 are logged but don't count toward the streak. Sessions under 10 seconds are dropped.
 - If the app closes during a session, it offers to continue for 10 minutes.
+- Brushed without the app? Add it on the phone under Recent sessions. It's logged as a full run of the routine and marked "added by hand".
+- The phone lists your sessions newest first, 8 at a time; Show more goes further back. Each one can be deleted.
 - The brush reminder shows in the app. Even Hub has no way to schedule a phone notification without a server.
 
 ## Development

@@ -1,6 +1,6 @@
 // Settings, the brushing log and everything computed from them.
 
-import type { BrushType, Routine } from './routines.ts'
+import { stepsFor, totalSecs, type BrushType, type Routine } from './routines.ts'
 import { areaMs, brushedMs, isDone, type Session } from './session.ts'
 
 export type Slot = 'morning' | 'midday' | 'evening'
@@ -41,6 +41,7 @@ export interface Entry {
   secs: number
   areas: number[] // seconds per area
   full: boolean // reached the end of the guide
+  added?: boolean // logged by hand afterwards, not timed by the app
 }
 
 // Shorter sessions are kept in the log but don't tick off a time of day.
@@ -97,6 +98,27 @@ export function toEntry(x: Session, s: Settings): Entry {
     secs: sec(brushedMs(x)), areas: areaMs(x).map(sec), full: isDone(x),
   }
 }
+
+// A session done without the app, logged afterwards from the phone: a full
+// run of the routine, at half an hour into that time of day.
+export function addedEntry(s: Settings, log: Entry[], day: string, slot: Slot, routine: Routine, now: Date): Entry {
+  const brush = s.brush!
+  const at = parseDay(day)
+  at.setMinutes(s.slots[slot].start + 30)
+  let id = Math.min(at.getTime(), now.getTime())
+  while (log.some(e => e.id === id)) id++
+  const steps = stepsFor(routine, brush.type)
+  const areas = [0, 0, 0, 0, 0]
+  for (const st of steps) areas[st.area] += st.secs
+  return {
+    id, day, slot, goal: enabledSlots(s), routine, brush: brush.type, brushId: brush.id,
+    secs: totalSecs(steps), areas, full: true, added: true,
+  }
+}
+
+// Whether a time of day already counts as brushed on that day.
+export const slotDone = (log: Entry[], day: string, slot: Slot) =>
+  log.some(e => e.day === day && e.slot === slot && e.secs >= MIN_COUNT_SECS)
 
 // ---------- stats ----------
 

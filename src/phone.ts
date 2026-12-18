@@ -2,7 +2,7 @@
 // and the settings.
 
 import {
-  REMIND_DAYS, SLOTS, SLOT_NAMES, START_HOURS, brushUse, clock, computeStats, dateKey, duration, parseDay, plural, timeOfDay,
+  REMIND_DAYS, SLOTS, SLOT_NAMES, START_HOURS, addDays, addedEntry, brushDay, brushUse, enabledSlots, slotDone, clock, computeStats, dateKey, duration, parseDay, plural, timeOfDay,
   type Entry, type Settings, type Slot,
 } from './model.ts'
 import { AREA_NAMES, BRUSH_NAMES, BRUSH_TYPES, ROUTINE_NAMES, type BrushType, type Routine } from './routines.ts'
@@ -59,6 +59,7 @@ function confirmTap(button: HTMLButtonElement, run: () => void, again = 'Tap aga
 export class Phone {
   private app: App
   private statsFor = ''
+  private showing = 8 // recent sessions listed
 
   constructor(app: App) {
     this.app = app
@@ -100,6 +101,36 @@ export class Phone {
     fill(remind, REMIND_DAYS.map(d => [String(d), d ? `After ${d} days` : 'Off']))
     remind.addEventListener('change', () => { state.settings.brush!.remindDays = Number(remind.value); app.saveSettings() })
     confirmTap($<HTMLButtonElement>('brush-replace'), () => app.replaceBrush())
+
+    // History
+    $('more').addEventListener('click', () => { this.showing += 20; this.updateDetails() })
+    const addDay = $<HTMLSelectElement>('add-day')
+    const addSlot = $<HTMLSelectElement>('add-slot')
+    const addRoutine = $<HTMLSelectElement>('add-routine')
+    fill(addRoutine, (['basic', 'deep'] as Routine[]).map(r => [r, ROUTINE_NAMES[r]]))
+    const addCheck = () => {
+      const done = addDay.value && addSlot.value && slotDone(state.log, addDay.value, addSlot.value as Slot)
+      $('add-note').textContent = done ? 'That one is already logged.' : 'Logged as a full session of the routine. It counts for your streak and your brush.'
+      $<HTMLButtonElement>('add-go').disabled = !!done
+    }
+    $('add').addEventListener('toggle', () => {
+      const today = brushDay(new Date(), state.settings)
+      fill(addDay, Array.from({ length: 7 }, (_, i) => {
+        const key = addDays(today, -i)
+        return [key, i === 0 ? 'Today' : i === 1 ? 'Yesterday' : parseDay(key).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })]
+      }))
+      fill(addSlot, enabledSlots(state.settings).map(k => [k, SLOT_NAMES[k]]))
+      addRoutine.value = state.settings.routine
+      addCheck()
+    })
+    addDay.addEventListener('change', addCheck)
+    addSlot.addEventListener('change', addCheck)
+    $('add-go').addEventListener('click', async () => {
+      const entry = addedEntry(state.settings, state.log, addDay.value, addSlot.value as Slot, addRoutine.value as Routine, new Date())
+      const ok = await app.setLog([...state.log, entry].sort((a, b) => a.id - b.id))
+      $('add-note').textContent = ok ? `Added: ${SLOT_NAMES[entry.slot].toLowerCase()}, ${addDay.selectedOptions[0].text.toLowerCase()}.` : "Couldn't save it. Try again."
+      $<HTMLButtonElement>('add-go').disabled = ok
+    })
 
     // Schedule
     const routine = $<HTMLSelectElement>('routine')
@@ -204,12 +235,13 @@ export class Phone {
     }
     $('least').textContent = t.least === undefined ? '' : `${AREA_NAMES[t.least]} got the least time over the last 30 days.`
 
-    const recent = log.slice(-8).reverse()
+    const recent = log.slice(-this.showing).reverse()
     $('recent').replaceChildren(...recent.map(e => {
       const li = el('li')
       const when = new Date(e.id).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
       const text = el('div')
-      text.append(el('b', '', `${SLOT_NAMES[e.slot]}, ${clock(e.secs)}`), el('span', '', `${when}, ${ROUTINE_NAMES[e.routine].toLowerCase()}`))
+      const day = e.added ? parseDay(e.day).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : when
+      text.append(el('b', '', `${SLOT_NAMES[e.slot]}, ${clock(e.secs)}`), el('span', '', `${day}, ${ROUTINE_NAMES[e.routine].toLowerCase()}${e.added ? ', added by hand' : ''}`))
       const del = el('button', 'link', 'Delete') as HTMLButtonElement
       del.type = 'button'
       confirmTap(del, () => void this.app.setLog(log.filter(o => o.id !== e.id)), 'Sure?')
@@ -217,6 +249,8 @@ export class Phone {
       return li
     }))
     $('no-recent').hidden = recent.length > 0
+    $('recent-count').textContent = log.length > 8 ? `Showing ${recent.length} of ${log.length}` : ''
+    $('more').hidden = recent.length >= log.length
 
     const use = brushUse(brush, log, now)
     const noun = this.app.noun()

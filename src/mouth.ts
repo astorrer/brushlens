@@ -9,7 +9,7 @@
 import { AREA_NAMES, TONGUE, UL, LR, type BrushType, type Step, type Surface } from './routines.ts'
 import { sessionSteps, type Session } from './session.ts'
 import type { DayCell } from './model.ts'
-import { SLOTS } from './model.ts'
+import { SLOTS, parseDay } from './model.ts'
 
 export const ARCH = { w: 256, h: 132 }
 export const TEETH = 7
@@ -428,11 +428,11 @@ function drawTongue(ctx: CanvasRenderingContext2D, v: MouthView) {
 
 // ---------- week chart ----------
 
-export const WEEK = { w: 224, h: 108 }
-export const weekKey = (week: DayCell[]) => week.map(c => `${c.goal}:${c.done}:${c.extra}`).join('|')
+export const WEEK = { w: 224, h: 128 }
+export const weekKey = (week: DayCell[]) => week.map(c => `${c.day}:${c.goal}:${c.done}:${c.extra}`).join('|')
 
 // One column per day, one row per time of day: a disc for done, a small ring
-// for not done. Today is underlined.
+// for not done. Today is underlined, and each day has its letter below.
 export function drawWeek(ctx: CanvasRenderingContext2D, week: DayCell[]) {
   const rows = SLOTS.filter(k => week.some(c => c.goal.includes(k) || c.done.includes(k)))
   const rowH = 96 / Math.max(2, rows.length)
@@ -452,9 +452,15 @@ export function drawWeek(ctx: CanvasRenderingContext2D, week: DayCell[]) {
         ctx.stroke()
       }
     })
-    if (i === week.length - 1) {
+    const today = i === week.length - 1
+    if (today) {
       ctx.fillStyle = grey(150)
       ctx.fillRect(x - 11, 101, 22, 3)
     }
+    ctx.fillStyle = grey(today ? 235 : 130)
+    ctx.font = '600 16px system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(parseDay(c.day).toLocaleDateString([], { weekday: 'narrow' }), x, 118)
   })
 }
