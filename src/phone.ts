@@ -75,7 +75,7 @@ export class Phone {
       const rows = app.current().rows
       if (!rows) return app.input('tap')
       const box = mirror.getBoundingClientRect()
-      const row = Math.floor((((e.clientY - box.top) / box.height) * SCREEN.height - LIST_Y) / ROW_H)
+      const row = Math.floor((((e.clientY - box.top) / box.height) * SCREEN.height - (app.current().listY ?? LIST_Y)) / ROW_H)
       if (row >= 0 && row < rows.length) app.select(row)
     })
     $('back').addEventListener('click', () => app.input('double'))

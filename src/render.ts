@@ -45,7 +45,7 @@ const color = (b: Box) => (b.tone === 'dim' ? 0 : 4)
 // Two screens with the same structure differ only in text and pixels.
 // A frame's brightness can only change with a rebuild, so it is structure.
 const structureOf = (s: Screen) => JSON.stringify([
-  s.boxes.map(b => [b.x, b.y, b.w, b.h, b.frame && b.tone]), s.rows?.map(r => r.label), s.menu?.map(r => r.label),
+  s.boxes.map(b => [b.x, b.y, b.w, b.h]), s.listY, s.rows?.map(r => r.label), s.menu?.map(r => r.label),
   s.pictures.map(p => [p.x, p.y, p.w, p.h]),
 ])
 const borderOf = (b: Box) => (b.rule || b.frame ? 4 : 0)
@@ -60,11 +60,11 @@ function page(s: Screen) {
   }))
   const listObject = s.rows ? [new ListContainerProperty({
     // Exactly as tall as its rows: the firmware centres a list in spare space.
-    xPosition: 12, yPosition: LIST_Y, width: 552, height: s.rows.length * ROW_H,
+    xPosition: 12, yPosition: s.listY ?? LIST_Y, width: s.listW ?? 552, height: s.rows.length * ROW_H,
     borderWidth: 0, borderColor: 0, paddingLength: 0, containerID: LIST_ID, containerName: 'list',
     isEventCapture: 1, zOrderIndex: 10,
     itemContainer: new ListItemContainerProperty({
-      itemCount: s.rows.length, itemWidth: 548, isItemSelectBorderEn: 1, itemName: s.rows.map(r => r.label),
+      itemCount: s.rows.length, itemWidth: (s.listW ?? 552) - 4, isItemSelectBorderEn: 1, itemName: s.rows.map(r => r.label),
     }),
   })] : []
   const imageObject = s.pictures.map((p, i) => new ImageContainerProperty({
@@ -174,5 +174,5 @@ export function drawMirror(canvas: HTMLCanvasElement, s: Screen) {
     b.text.split('\n').forEach((line, i) => ctx.fillText(line, b.x, b.y + 14 + i * 27))
   }
   ctx.fillStyle = INK.bright
-  s.rows?.forEach((r, i) => ctx.fillText(r.label, 22, LIST_Y + i * ROW_H + ROW_H / 2))
+  s.rows?.forEach((r, i) => ctx.fillText(r.label, 22, (s.listY ?? LIST_Y) + i * ROW_H + ROW_H / 2))
 }

@@ -13,7 +13,7 @@ import {
   SLOTS, SLOT_NAMES, brushDay, brushNoun, brushUse, clock, computeStats, counts, dayCell, duration, enabledSlots, plural, suggest, timeOfDay,
   type Entry, type Settings, type Slot, type SlotOrExtra,
 } from './model.ts'
-import { DAY, dayKey, drawDay, type DayMark } from './icons.ts'
+import { BRUSH_PIC, DAY, dayKey, drawBrush, drawDay, type DayMark } from './icons.ts'
 import { ARCH, WEEK, drawArch, drawWeek, quadrantKey, sessionView, weekKey, type MouthView } from './mouth.ts'
 
 export const SCREEN = { width: 576, height: 288 }
@@ -61,6 +61,8 @@ export interface Screen {
   title: string // for the phone page
   boxes: Box[]
   rows?: Row[]
+  listY?: number // where the list starts, if not LIST_Y
+  listW?: number // its width, if not the full screen
   menu?: Row[] // the glasses' hold-for-menu actions
   pictures: Picture[]
   back?: Route // missing on a root page, where a double tap exits
@@ -95,12 +97,12 @@ function header(left: string, right: string): Box[] {
   ]
 }
 
-function listScreen(title: string, right: string, rows: Row[], back?: Route, footer?: string): Screen {
+function listScreen(title: string, right: string, rows: Row[], back?: Route, footer?: string, listY = LIST_Y): Screen {
   const cells = rows.flatMap((r, i): Box[] => r.cell === undefined ? [] : [{
-    x: CELL_X, y: LIST_Y + 6 + i * ROW_H, w: SCREEN.width - CELL_X - M, h: ROW_H - 6, text: r.cell, tone: 'dim',
+    x: CELL_X, y: listY + 6 + i * ROW_H, w: SCREEN.width - CELL_X - M, h: ROW_H - 6, text: r.cell, tone: 'dim',
   }])
   const foot: Box[] = footer ? [{ x: M + 8, y: 252, w: SCREEN.width - 2 * M - 8, h: 32, text: footer, tone: 'dim' }] : []
-  return { title, boxes: [...header(title, right), ...cells, ...foot], rows, pictures: [], back }
+  return { title, boxes: [...header(title, right), ...cells, ...foot], rows, listY, pictures: [], back }
 }
 
 const time = (now: Date) => now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -125,30 +127,38 @@ function brushLine(s: State): string {
   return b.remindDays ? `Day ${use.days + 1} of ${b.remindDays}` : `In use ${plural(use.days, 'day')}`
 }
 
-const ROUTINE_HINT: Record<Routine, string> = { basic: 'Each quarter, all sides', deep: 'Every surface, then tongue' }
-const DAY_Y = 150
+const HOME_LIST = { y: 148, w: 276 }
 
 // A list, so the glasses move the selection themselves: a swipe on a text box
-// makes the glasses redraw, and the pictograms flicker.
+// makes the glasses redraw, and the pictures flicker. Rows are always one
+// line, 40 px.
 function home(s: State): Screen {
   const { settings, now } = s
   const brush = settings.brush!
   const slot = suggest(s.log, settings, now)
   const other: Routine = settings.routine === 'basic' ? 'deep' : 'basic'
   const marks = todayMarks(s)
-  const screen = listScreen(brushName(slot), time(now), [settings.routine, other].map(routine => ({
+  const rows: Row[] = [settings.routine, other].map(routine => ({
     label: `${ROUTINE_NAMES[routine]}, ${clock(totalSecs(stepsFor(routine, brush.type)))}`,
-    cell: ROUTINE_HINT[routine],
     act: { do: 'start', slot, routine },
-  })), undefined, 'Hold for stats, your brush and settings')
+  }))
   return {
-    ...screen,
+    title: brushName(slot),
     boxes: [
-      ...screen.boxes,
-      { x: M + 8 + 3 * 84, y: DAY_Y, w: SCREEN.width - 2 * M - 8 - 3 * 84, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : ' ', tone: 'dim' },
+      ...header(brushName(slot), time(now)),
+      { x: M + 8, y: 52, w: 260, h: 32, text: 'Today', tone: 'dim' },
+      { x: M + 8, y: 112, w: 260, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : 'Choose a routine', tone: 'dim' },
+      { x: M + 8, y: 248, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim' },
     ],
+    rows,
+    listY: HOME_LIST.y,
+    listW: HOME_LIST.w,
     menu: navMenu('home', s),
-    pictures: [{ x: M + 8, y: DAY_Y, w: DAY.w, h: DAY.h, key: dayKey(marks), draw: ctx => drawDay(ctx, marks) }],
+    pictures: [
+      { x: M + 8, y: 80, w: 3 * 84, h: DAY.h, key: dayKey(marks), draw: ctx => drawDay(ctx, marks) },
+      // Decoration: it only changes with the brush type, so it's sent once.
+      { x: SCREEN.width - M - BRUSH_PIC.w, y: 64, w: BRUSH_PIC.w, h: BRUSH_PIC.h, key: brush.type, draw: ctx => drawBrush(ctx, brush.type) },
+    ],
   }
 }
 

@@ -2,6 +2,7 @@
 // each with a tick when brushed or a cross when not. Line art, like the mouth.
 
 import type { Slot } from './model.ts'
+import type { BrushType } from './routines.ts'
 
 export const DAY = { w: 288, h: 32 }
 const SLOT_W = 84 // icon, mark and the space before the next one
@@ -99,4 +100,58 @@ export function drawDay(ctx: CanvasRenderingContext2D, marks: DayMark[]) {
     ;(m.done ? tick : cross)(ctx)
     ctx.restore()
   })
+}
+
+// The user's toothbrush, lying at a slight angle, bristles up.
+export const BRUSH_PIC = { w: 256, h: 132 }
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, r)
+  ctx.fill()
+  ctx.stroke()
+}
+
+export function drawBrush(ctx: CanvasRenderingContext2D, type: BrushType) {
+  ctx.save()
+  ctx.translate(BRUSH_PIC.w / 2, BRUSH_PIC.h / 2 + 8)
+  ctx.rotate(-0.32)
+  ctx.scale(0.7, 0.7)
+  ctx.lineWidth = 2.5
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = BRIGHT
+  ctx.fillStyle = '#000'
+  if (type === 'manual') {
+    roundRect(ctx, -112, -7, 150, 16, 8) // handle
+    ctx.beginPath() // neck, narrowing toward the head
+    ctx.moveTo(36, -5); ctx.lineTo(66, -3); ctx.lineTo(66, 5); ctx.lineTo(36, 7)
+    ctx.stroke()
+    roundRect(ctx, 64, -6, 48, 12, 6) // head
+    ctx.strokeStyle = DIM
+    roundRect(ctx, -96, -2, 60, 6, 3) // grip
+    ctx.strokeStyle = BRIGHT
+    for (let i = 0; i < 5; i++) roundRect(ctx, 68 + i * 8.6, -24, 5.5, 17, 2) // tufts
+  } else {
+    roundRect(ctx, -112, -16, 118, 34, 15) // body
+    ctx.beginPath() // power button
+    ctx.arc(-30, 1, 6, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.strokeStyle = DIM
+    ctx.beginPath() // charge light
+    ctx.arc(-62, 1, 2.5, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.strokeStyle = BRIGHT
+    roundRect(ctx, 4, -6, 66, 12, 6) // neck
+    if (type === 'round') {
+      ctx.beginPath() // round head, seen from the side, bristles up
+      ctx.ellipse(86, 0, 18, 8, 0, 0, Math.PI * 2)
+      ctx.fill(); ctx.stroke()
+      for (let i = 0; i < 4; i++) roundRect(ctx, 73 + i * 7.5, -24, 4.5, 16, 2)
+    } else {
+      roundRect(ctx, 66, -6, 44, 12, 6) // slim sonic head
+      for (let i = 0; i < 5; i++) roundRect(ctx, 69 + i * 8, -23, 5, 16, 2)
+    }
+  }
+  ctx.restore()
 }
