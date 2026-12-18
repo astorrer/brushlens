@@ -114,7 +114,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 export function drawBrush(ctx: CanvasRenderingContext2D, type: BrushType) {
   ctx.save()
-  ctx.translate(BRUSH_PIC.w / 2, BRUSH_PIC.h / 2 + 8)
+  ctx.translate(BRUSH_PIC.w / 2 - 6, BRUSH_PIC.h / 2 + 20)
   ctx.rotate(-0.32)
   ctx.scale(0.7, 0.7)
   ctx.lineWidth = 2.5
@@ -153,5 +153,33 @@ export function drawBrush(ctx: CanvasRenderingContext2D, type: BrushType) {
       for (let i = 0; i < 5; i++) roundRect(ctx, 69 + i * 8, -23, 5, 16, 2)
     }
   }
+  bubbles(ctx)
   ctx.restore()
+}
+
+// Foam rising off the bristles. Each bubble has a highlight, so it reads as a
+// sphere; nearer (bigger) ones are brighter.
+const BUBBLES: [number, number, number][] = [
+  [84, -42, 9], [106, -52, 6], [64, -50, 5], [124, -36, 5],
+  [94, -72, 4], [122, -66, 7], [70, -72, 3], [110, -88, 3.5], [140, -52, 2.5],
+]
+
+function bubbles(ctx: CanvasRenderingContext2D) {
+  for (const [x, y, r] of BUBBLES) {
+    const near = r / 9
+    ctx.lineWidth = 1.2 + near
+    ctx.strokeStyle = `rgb(${Array(3).fill(Math.round(130 + 125 * near)).join(',')})`
+    ctx.fillStyle = '#000'
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    if (r >= 4) {
+      ctx.strokeStyle = BRIGHT
+      ctx.lineWidth = 1.5
+      ctx.beginPath() // the shine, up and to the left
+      ctx.arc(x, y, r * 0.55, Math.PI * 1.1, Math.PI * 1.45)
+      ctx.stroke()
+    }
+  }
 }
