@@ -148,7 +148,7 @@ function home(s: State): Screen {
       ...header(brushName(slot), time(now)),
       { x: M + 8, y: 52, w: 260, h: 32, text: 'Today', tone: 'dim' },
       { x: M + 8, y: 112, w: 260, h: 32, text: marks.every(m => m.done) ? 'All done. Nice work.' : 'Choose a routine', tone: 'dim' },
-      { x: M + 8, y: 248, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Hold for stats, your brush and settings', tone: 'dim' },
+      { x: M + 8, y: 248, w: SCREEN.width - 2 * M - 8, h: 32, text: 'Tap and hold for stats, your brush and settings', tone: 'dim' },
     ],
     rows,
     listY: HOME_LIST.y,

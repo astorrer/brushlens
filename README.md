@@ -24,7 +24,7 @@ The map is a mirror view: your right side is on the right. Times follow the usua
 | Tap | open, change | pause, resume |
 | Swipe down / up | move | skip step / back a step |
 | Double-tap | back, then exit | pause, then finish |
-| Hold | menu: home, stats, my brush, settings | menu: pause, next or previous step, finish |
+| Tap and hold | menu: home, stats, my brush, settings | menu: pause, next or previous step, finish |
 
 Home offers your usual routine first and the other one below it. Swipe to pick, tap to start.
 
