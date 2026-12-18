@@ -20,6 +20,7 @@ interface App {
   act(a: Action): void
   go(r: Route): void
   problem(): string
+  canEdit(): boolean // false while the saved log couldn't be read
   saveSettings(): void
   replaceBrush(): void
   noun(): string
@@ -60,6 +61,7 @@ export class Phone {
   private app: App
   private statsFor = ''
   private showing = 8 // recent sessions listed
+  private undo?: { settings: Settings; log: Entry[]; done: string }
 
   constructor(app: App) {
     this.app = app
@@ -110,8 +112,10 @@ export class Phone {
     fill(addRoutine, (['basic', 'deep'] as Routine[]).map(r => [r, ROUTINE_NAMES[r]]))
     const addCheck = () => {
       const done = addDay.value && addSlot.value && slotDone(state.log, addDay.value, addSlot.value as Slot)
-      $('add-note').textContent = done ? 'That one is already logged.' : 'Logged as a full session of the routine. It counts for your streak and your brush.'
-      $<HTMLButtonElement>('add-go').disabled = !!done
+      const locked = !app.canEdit()
+      $('add-note').textContent = locked ? "Your saved log couldn't be read, so adding is paused. Close the app and open it again."
+        : done ? 'That one is already logged.' : 'Logged as a full session of the routine. It counts for your streak and your brush.'
+      $<HTMLButtonElement>('add-go').disabled = locked || !!done
     }
     $('add').addEventListener('toggle', () => {
       const today = brushDay(new Date(), state.settings)
@@ -160,16 +164,33 @@ export class Phone {
       }
       say(ok ? 'Backup copied. Paste it somewhere safe, such as a note.' : 'Copy the selected text and keep it somewhere safe.')
     })
+    const undoButton = $<HTMLButtonElement>('undo')
+    // Restore and Delete log can be taken back until the page closes.
+    const replace = async (log: Entry[], settings: Settings | undefined, done: string, failed: string) => {
+      const before = { settings: structuredClone(state.settings), log: state.log }
+      const ok = await app.setLog(log, settings)
+      this.undo = ok ? { ...before, done } : undefined
+      undoButton.hidden = !ok
+      say(ok ? done : failed)
+    }
     confirmTap($<HTMLButtonElement>('restore'), async () => {
       try {
-        const { settings, log } = importBackup(box.value.trim())
-        say(await app.setLog(log, settings) ? `Restored ${plural(log.length, 'session')}.` : "Couldn't save the restored log.")
+        const { settings, log, skipped } = importBackup(box.value)
+        const note = skipped ? ` ${plural(skipped, 'damaged session')} left out.` : ''
+        await replace(log, settings, `Restored ${plural(log.length, 'session')}.${note}`, "Couldn't save the restored log. Try again.")
       } catch (e) { say((e as Error).message) }
     }, 'Tap again to replace your log')
     confirmTap($<HTMLButtonElement>('erase'), async () => {
       box.value = ''
-      say(await app.setLog([]) ? 'Your brushing log is deleted.' : "Couldn't delete the log. Try again.")
+      await replace([], undefined, 'Your brushing log is deleted.', "Couldn't delete the log. Try again.")
     }, 'Tap again to delete')
+    undoButton.addEventListener('click', async () => {
+      const u = this.undo
+      if (!u) return
+      const ok = await app.setLog(u.log, u.settings)
+      if (ok) { this.undo = undefined; undoButton.hidden = true }
+      say(ok ? 'Undone. Your log is back as it was.' : "Couldn't undo. Try again.")
+    })
   }
 
   private setSlot(k: Slot, value: string) {
@@ -244,6 +265,7 @@ export class Phone {
       text.append(el('b', '', `${SLOT_NAMES[e.slot]}, ${clock(e.secs)}`), el('span', '', `${day}, ${ROUTINE_NAMES[e.routine].toLowerCase()}${e.added ? ', added by hand' : ''}`))
       const del = el('button', 'link', 'Delete') as HTMLButtonElement
       del.type = 'button'
+      del.disabled = !this.app.canEdit()
       confirmTap(del, () => void this.app.setLog(log.filter(o => o.id !== e.id)), 'Sure?')
       li.append(text, del)
       return li

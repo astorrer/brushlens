@@ -31,5 +31,6 @@ No account, network or setup needed. The first screen asks which brush you use; 
 - To see the summary quickly, start a session, wait 15 seconds, then double-tap twice.
 - Double-tap on the home screen opens the system exit dialog.
 - Timing uses the clock, so a locked phone doesn't slow the session down.
+- Error recovery: on the phone page, Restore with an empty, random, cut-off or damaged backup explains what's wrong and changes nothing; a partly damaged backup restores the good sessions and says how many were left out. Restore and Delete log offer Undo. Closing the app mid-session resumes it, paused.
 
 Screenshots come from the official simulator, with sample data.

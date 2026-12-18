@@ -21,6 +21,7 @@ let glasses: Glasses | undefined
 let store: Store
 let phone: Phone
 let saveError = false
+let damaged: string[] = [] // months of the log that couldn't be read
 
 const current = () => screenFor(state)
 
@@ -207,6 +208,7 @@ const browserStorage: KeyValue = {
 
 async function restore() {
   const saved = await store.load()
+  damaged = saved.damaged
   state.settings = saved.settings
   state.log = saved.log
   const x = saved.active
@@ -246,7 +248,10 @@ async function main() {
   phone = new Phone({
     state, current, input, select, act, go,
     connected: !!b,
-    problem: () => loadError ? "Couldn't read your saved log. Close the app and open it again." : saveError ? "Couldn't save to this phone. Your last change may be lost." : '',
+    problem: () => loadError ? "Couldn't read your saved log. Close the app and open it again; nothing is changed until then."
+      : saveError ? "Couldn't save to this phone. Your last change may be lost."
+      : damaged.length ? `Part of your log couldn't be read (${damaged.join(', ')}). It's kept as it was; restoring a backup replaces it.` : '',
+    canEdit: () => !loadError,
     saveSettings,
     replaceBrush,
     noun: () => brushNoun(state.settings.brush?.type ?? 'manual'),
@@ -254,6 +259,7 @@ async function main() {
       state.log = log
       if (settings) state.settings = settings
       const ok = await keep(store.replaceLog(log))
+      if (ok) damaged = []
       if (settings) await keep(store.saveSettings(settings))
       if (inSession()) paint()
       else go(HOME)

@@ -140,16 +140,50 @@ test('the store round-trips months, and replacing drops old ones', async () => {
   await store.replaceLog([log[1]])
   assert.deepEqual((await store.load()).log, [log[1]])
   kv.data.set('bl.log.2026-12', '{broken')
-  assert.deepEqual((await store.load()).log, [])
+  const damaged = await store.load()
+  assert.deepEqual(damaged.log, [])
+  assert.deepEqual(damaged.damaged, ['2026-12'])
+})
+
+test('a log that failed to load, or a damaged month, is never written over', async () => {
+  const kv = memory()
+  const store = new Store(kv)
+  const log = [entry('2026-12-01', 'morning'), entry('2026-12-01', 'evening')]
+  await store.saveMonth(log, '2026-12')
+  // The app started with an empty log (say the read failed), then logged one.
+  const later = entry('2026-12-02', 'morning')
+  await store.saveMonth([later], '2026-12')
+  assert.deepEqual((await store.load()).log, [...log, later])
+  // A month that can't be read is kept aside before anything replaces it.
+  kv.data.set('bl.log.2026-12', '[{"id":1,')
+  await store.saveMonth([later], '2026-12')
+  assert.equal(kv.data.get('bl.damaged.2026-12'), '[{"id":1,')
+  assert.deepEqual((await store.load()).log, [later])
+  await store.replaceLog([])
+  assert.equal(kv.data.get('bl.damaged.2026-12'), '[{"id":1,') // the first copy stays
 })
 
 test('backups restore exactly and bad ones are refused', () => {
   const settings: Settings = { ...defaults(), brush: newBrush('sonic', at('2026-12-01T08:00:00')) }
   const log = [entry('2026-12-01', 'morning')]
-  assert.deepEqual(importBackup(exportBackup(settings, log)), { settings, log })
-  assert.throws(() => importBackup('hello'))
-  assert.throws(() => importBackup('null'))
-  assert.throws(() => importBackup('{"app":"brushlens","format":1,"log":[{"id":1}]}'))
+  const text = exportBackup(settings, log)
+  assert.deepEqual(importBackup(text), { settings, log, skipped: 0 })
+  const refused = (t: string, why: RegExp) => assert.throws(() => importBackup(t), why)
+  refused('', /Paste a backup/)
+  refused('   ', /Paste a backup/)
+  refused('hello', /isn't a Brush Lens backup/)
+  refused('null', /isn't a Brush Lens backup/)
+  refused('{"app":"other","format":1,"log":[]}', /isn't a Brush Lens backup/)
+  refused(text.slice(0, -40), /cut off or damaged/)
+  refused(text.slice(0, 60), /cut off or damaged/)
+  refused(text.replace('"format":1', '"format":2'), /newer Brush Lens/)
+  refused('{"app":"brushlens","format":1,"log":[{"id":1}]}', /Every session/)
+  // What a notes app or a chat does to pasted text is forgiven.
+  assert.deepEqual(importBackup(`My backup:\n${text}\nthanks`).log, log)
+  assert.deepEqual(importBackup(text.replace(/"/g, (_, i) => (i % 2 ? '\u201c' : '\u201d'))).log, log)
+  // Damaged sessions are left out and counted; duplicates count once.
+  const mixed = JSON.stringify({ app: 'brushlens', format: 1, settings, log: [log[0], { id: 5 }, log[0]] })
+  assert.deepEqual(importBackup(mixed), { settings, log, skipped: 1 })
   assert.equal(cleanSettings({ slots: { morning: { on: false, start: 240 }, midday: { on: false, start: 660 }, evening: { on: false, start: 1020 } } }).slots.morning.on, true)
 })
 

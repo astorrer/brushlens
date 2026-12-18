@@ -36,6 +36,8 @@ Home offers your usual routine first and the other one below it. Swipe to pick, 
 - If the app closes during a session, it offers to continue for 10 minutes.
 - Brushed without the app? Add it on the phone under Recent sessions. It's logged as a full run of the routine and marked "added by hand".
 - The phone lists your sessions newest first, 8 at a time; Show more goes further back. Each one can be deleted.
+- Saving a session adds to what's stored rather than overwriting it, so a log that failed to load can't wipe anything. A month that can't be read is kept aside, and the app says so.
+- Restore is forgiving: it ignores text around a pasted backup and curly quotes from a notes app, leaves out damaged sessions and says how many, and refuses a cut-off backup without changing anything. Restore and Delete log can be undone.
 - The brush reminder shows in the app. Even Hub has no way to schedule a phone notification without a server.
 
 ## Development
