@@ -1,5 +1,7 @@
 # Brush Lens
 
+![Brush Lens](store/cover.png)
+
 Guided toothbrushing on Even Realities G2 glasses. A map of your mouth shows where to brush and for how long, and a log keeps your streak. It runs entirely on your phone and glasses: no account, server or network access.
 
 | Guided session | Done | Stats |
